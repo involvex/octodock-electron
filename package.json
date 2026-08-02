@@ -1,20 +1,25 @@
 {
-  "name": "octodock-electron-vite",
-  "private": true,
-  "version": "0.0.0",
-  "type": "module",
-  "scripts": {
-    "dev": "vite",
-    "build": "tsc && vite build && electron-builder",
-    "preview": "vite preview"
-  },
-  "devDependencies": {
-    "typescript": "^5.2.2",
-    "vite": "^5.1.6",
-    "electron": "^30.0.1",
-    "electron-builder": "^24.13.3",
-    "vite-plugin-electron": "^0.28.6",
-    "vite-plugin-electron-renderer": "^0.14.5"
-  },
-  "main": "dist-electron/main.js"
+	"name": "octodock-electron-vite",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"main": "dist-electron/main.js",
+	"scripts": {
+		"build": "tsc && vite build && electron-builder",
+		"dev": "tsc && vite build && vite",
+		"format": "prettier . --write",
+		"preview": "vite preview",
+		"typecheck": "tsc --noEmit"
+	},
+	"prettier": "@involvex/prettier-config",
+	"devDependencies": {
+		"@involvex/prettier-config": "^0.0.5",
+		"electron": "^43.2.0",
+		"electron-builder": "^26.15.3",
+		"prettier": "^3.9.6",
+		"typescript": "^5.2.2",
+		"vite": "^8.2.0",
+		"vite-plugin-electron": "^1.1.0",
+		"vite-plugin-electron-renderer": "^1.0.0"
+	}
 }
