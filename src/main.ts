@@ -2,7 +2,7 @@ import {initSettingsPanel} from './settings-panel.ts'
 import {initNavbar} from './navbar.ts'
 import './style.css'
 
-initNavbar()
+await initNavbar()
 initSettingsPanel()
 
 window.ipcRenderer.on('main-process-message', (_event, message) => {

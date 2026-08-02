@@ -2,6 +2,7 @@
 	"name": "octodock-app",
 	"version": "0.0.0",
 	"private": true,
+	"author": "involvex",
 	"type": "module",
 	"main": "dist-electron/main.js",
 	"scripts": {

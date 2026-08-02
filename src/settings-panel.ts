@@ -10,13 +10,13 @@ export const initSettingsPanel = () => {
 	panelElement.classList.add('settings-panel')
 	app.appendChild(panelElement)
 
-	window.ipcRenderer.on('settings:toggle', () => {
-		togglePanel()
-	})
+	;(window as any).toggleSettingsPanel = togglePanel
+	window.ipcRenderer.on('settings:toggle', togglePanel)
 }
 
 function togglePanel(): void {
 	panelVisible = !panelVisible
+	console.log('Settings panel toggle:', panelVisible)
 	if (!panelElement) return
 	panelElement.classList.toggle('settings-panel--visible', panelVisible)
 	if (panelVisible) {

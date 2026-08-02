@@ -84,6 +84,12 @@ function createTray() {
 
 	const contextMenu = Menu.buildFromTemplate([
 		{
+			label: 'Settings',
+			click: () => {
+				win?.webContents.send('settings:toggle')
+			},
+		},
+		{
 			label: 'Show',
 			click: () => {
 				win?.show()
@@ -123,9 +129,12 @@ app.on('activate', () => {
 })
 
 app.whenReady().then(() => {
-	globalShortcut.register('CmdOrCtrl+,', () => {
+	const registered = globalShortcut.register('CmdOrCtrl+Shift+m', () => {
 		win?.webContents.send('settings:toggle')
 	})
+	if (!registered) {
+		console.error('Failed to register global shortcut CmdOrCtrl+Shift+m')
+	}
 	createWindow()
 	createTray()
 

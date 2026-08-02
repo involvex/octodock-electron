@@ -1,10 +1,10 @@
-import { createRequire as e } from "node:module";
-import t from "node:path";
-import { app as n } from "electron";
-import r from "node:fs";
-import { fileURLToPath as i } from "node:url";
+import { createRequire } from "node:module";
+import path from "node:path";
+import { app } from "electron";
+import fs from "node:fs";
+import { fileURLToPath } from "node:url";
 //#region electron/settings.ts
-var a = {
+var DEFAULT_SETTINGS = {
 	windowBounds: {
 		width: 800,
 		height: 600,
@@ -19,84 +19,125 @@ var a = {
 		url: "https://www.npmjs.com/"
 	}]
 };
-function o() {
-	return t.join(n.getPath("userData"), "settings.json");
+function getSettingsPath() {
+	return path.join(app.getPath("userData"), "settings.json");
 }
-function s() {
-	let e = o();
-	if (!r.existsSync(e)) return c(a), a;
+function getSettings() {
+	const settingsPath = getSettingsPath();
+	if (!fs.existsSync(settingsPath)) {
+		saveSettings(DEFAULT_SETTINGS);
+		return DEFAULT_SETTINGS;
+	}
 	try {
-		let t = r.readFileSync(e, "utf-8"), n = JSON.parse(t);
+		const raw = fs.readFileSync(settingsPath, "utf-8");
+		const parsed = JSON.parse(raw);
 		return {
 			windowBounds: {
-				...a.windowBounds,
-				...n.windowBounds
+				...DEFAULT_SETTINGS.windowBounds,
+				...parsed.windowBounds
 			},
-			urls: n.urls ?? a.urls
+			urls: parsed.urls ?? DEFAULT_SETTINGS.urls
 		};
 	} catch {
-		return a;
+		return DEFAULT_SETTINGS;
 	}
 }
-function c(e) {
-	let t = o();
-	r.writeFileSync(t, JSON.stringify(e, null, 2), "utf-8");
+function saveSettings(settings) {
+	const settingsPath = getSettingsPath();
+	fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2), "utf-8");
 }
 //#endregion
 //#region electron/main.ts
-var { app: l, BrowserWindow: u, Tray: d, Menu: f, nativeImage: p, globalShortcut: m, ipcMain: h } = e(import.meta.url)("electron"), g = t.dirname(i(import.meta.url));
-process.env.APP_ROOT = t.join(g, "..");
-var _ = process.env.VITE_DEV_SERVER_URL, v = t.join(process.env.APP_ROOT, "dist-electron"), y = t.join(process.env.APP_ROOT, "dist");
-process.env.VITE_PUBLIC = _ ? t.join(process.env.APP_ROOT, "public") : y;
-var b, x;
-function S() {
-	let e = s();
-	b = new u({
-		icon: t.join(process.env.VITE_PUBLIC, "icon.ico"),
-		autoHideMenuBar: !0,
+var { app: app$1, BrowserWindow: BrowserWindowConstructor, Tray: TrayConstructor, Menu, nativeImage, globalShortcut, ipcMain } = createRequire(import.meta.url)("electron");
+var __dirname = path.dirname(fileURLToPath(import.meta.url));
+process.env.APP_ROOT = path.join(__dirname, "..");
+var VITE_DEV_SERVER_URL = process.env["VITE_DEV_SERVER_URL"];
+var MAIN_DIST = path.join(process.env.APP_ROOT, "dist-electron");
+var RENDERER_DIST = path.join(process.env.APP_ROOT, "dist");
+process.env.VITE_PUBLIC = VITE_DEV_SERVER_URL ? path.join(process.env.APP_ROOT, "public") : RENDERER_DIST;
+var win;
+var tray;
+function createWindow() {
+	const settings = getSettings();
+	win = new BrowserWindowConstructor({
+		icon: path.join(process.env.VITE_PUBLIC, "icon.ico"),
+		autoHideMenuBar: true,
 		webPreferences: {
-			preload: t.join(g, "preload.mjs"),
-			webviewTag: !0
+			preload: path.join(__dirname, "preload.mjs"),
+			webviewTag: true
 		}
-	}), b.setBounds(e.windowBounds), b.on("close", (t) => {
-		t.preventDefault();
-		let n = b?.getBounds() ?? e.windowBounds;
-		c({
-			...e,
-			windowBounds: n
-		}), b?.hide();
-	}), b.webContents.on("did-finish-load", () => {
-		b?.webContents.send("main-process-message", (/* @__PURE__ */ new Date()).toLocaleString()), _ && b?.webContents.openDevTools();
-	}), _ ? b.loadURL(_) : b.loadFile(t.join(y, "index.html"));
+	});
+	win.setBounds(settings.windowBounds);
+	win.on("close", (event) => {
+		event.preventDefault();
+		const bounds = win?.getBounds() ?? settings.windowBounds;
+		saveSettings({
+			...settings,
+			windowBounds: bounds
+		});
+		win?.hide();
+	});
+	win.webContents.on("did-finish-load", () => {
+		win?.webContents.send("main-process-message", (/* @__PURE__ */ new Date()).toLocaleString());
+		if (VITE_DEV_SERVER_URL) win?.webContents.openDevTools();
+	});
+	if (VITE_DEV_SERVER_URL) win.loadURL(VITE_DEV_SERVER_URL);
+	else win.loadFile(path.join(RENDERER_DIST, "index.html"));
 }
-function C() {
-	let e = t.join(process.env.VITE_PUBLIC, "icon.ico");
-	x = new d(p.createFromPath(e)), x.setToolTip("OctoDock");
-	let n = f.buildFromTemplate([{
-		label: "Show",
-		click: () => {
-			b?.show();
+function createTray() {
+	const iconPath = path.join(process.env.VITE_PUBLIC, "icon.ico");
+	tray = new TrayConstructor(nativeImage.createFromPath(iconPath));
+	tray.setToolTip("OctoDock");
+	const contextMenu = Menu.buildFromTemplate([
+		{
+			label: "Settings",
+			click: () => {
+				win?.webContents.send("settings:toggle");
+			}
+		},
+		{
+			label: "Show",
+			click: () => {
+				win?.show();
+			}
+		},
+		{
+			label: "Quit",
+			click: () => {
+				app$1.quit();
+			}
 		}
-	}, {
-		label: "Quit",
-		click: () => {
-			l.quit();
-		}
-	}]);
-	x.setContextMenu(n), x.on("click", () => {
-		b?.show();
+	]);
+	tray.setContextMenu(contextMenu);
+	tray.on("click", () => {
+		win?.show();
 	});
 }
-l.on("window-all-closed", () => {
-	process.platform !== "darwin" && (l.quit(), b = null);
-}), l.on("activate", () => {
-	u.getAllWindows().length === 0 && S();
-}), l.whenReady().then(() => {
-	m.register("CmdOrCtrl+,", () => {
-		b?.webContents.send("settings:toggle");
-	}), S(), C(), h.handle("settings:get", () => s()), h.handle("settings:set", (e, t) => (c(t), t));
-}), l.on("will-quit", () => {
-	m.unregisterAll();
+app$1.on("window-all-closed", () => {
+	if (process.platform !== "darwin") {
+		app$1.quit();
+		win = null;
+	}
+});
+app$1.on("activate", () => {
+	if (BrowserWindowConstructor.getAllWindows().length === 0) createWindow();
+});
+app$1.whenReady().then(() => {
+	if (!globalShortcut.register("CmdOrCtrl+Shift+m", () => {
+		win?.webContents.send("settings:toggle");
+	})) console.error("Failed to register global shortcut CmdOrCtrl+Shift+m");
+	createWindow();
+	createTray();
+	ipcMain.handle("settings:get", () => {
+		return getSettings();
+	});
+	ipcMain.handle("settings:set", (_event, settings) => {
+		saveSettings(settings);
+		return settings;
+	});
+});
+app$1.on("will-quit", () => {
+	globalShortcut.unregisterAll();
 });
 //#endregion
-export { v as MAIN_DIST, y as RENDERER_DIST, _ as VITE_DEV_SERVER_URL };
+export { MAIN_DIST, RENDERER_DIST, VITE_DEV_SERVER_URL };
