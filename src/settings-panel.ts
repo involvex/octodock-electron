@@ -71,7 +71,7 @@ async function renderPanel(): Promise<void> {
 	document
 		.getElementById('settings-add-url')
 		?.addEventListener('click', async () => {
-			settings.urls.push({name: '', url: ''})
+			settings.urls.push({name: '', url: '', icon: undefined})
 			await window.ipcRenderer.invoke('settings:set', settings)
 			window.ipcRenderer.send('settings:updated')
 			renderUrlList(settings.urls)
@@ -106,7 +106,7 @@ async function renderPanel(): Promise<void> {
 }
 
 async function renderUrlList(
-	urls: Array<{name: string; url: string}>,
+	urls: Array<{name: string; url: string; icon?: string}>,
 ): Promise<void> {
 	const container = document.getElementById('settings-urls')
 	if (!container) return
@@ -116,11 +116,13 @@ async function renderUrlList(
 		const row = document.createElement('div')
 		row.classList.add('settings-url-row')
 		row.innerHTML = `
+			<input type="text" class="settings-url-icon" value="${escapeHtml(entry.icon || '')}" placeholder="Icon URL (optional)" style="max-width: 120px;" />
 			<input type="text" class="settings-url-name" value="${escapeHtml(entry.name)}" placeholder="Name" />
 			<input type="text" class="settings-url-value" value="${escapeHtml(entry.url)}" placeholder="https://example.com" />
 			<button type="button" class="settings-url-delete">&times;</button>
 		`
 
+		const iconInput = row.querySelector<HTMLInputElement>('.settings-url-icon')!
 		const nameInput = row.querySelector<HTMLInputElement>('.settings-url-name')!
 		const urlInput = row.querySelector<HTMLInputElement>('.settings-url-value')!
 		const deleteBtn = row.querySelector<HTMLButtonElement>(
@@ -130,12 +132,14 @@ async function renderUrlList(
 		const updateEntry = async () => {
 			entry.name = nameInput.value
 			entry.url = urlInput.value
+			entry.icon = iconInput.value || undefined
 			const settings = await window.ipcRenderer.invoke('settings:get')
 			settings.urls = urls
 			await window.ipcRenderer.invoke('settings:set', settings)
 			window.ipcRenderer.send('settings:updated')
 		}
 
+		iconInput.addEventListener('input', updateEntry)
 		nameInput.addEventListener('input', updateEntry)
 		urlInput.addEventListener('input', updateEntry)
 		deleteBtn.addEventListener('click', async () => {

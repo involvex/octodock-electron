@@ -1,3 +1,12 @@
+function getFaviconUrl(pageUrl: string): string {
+	try {
+		const url = new URL(pageUrl)
+		return `https://www.google.com/s2/favicons?domain=${url.hostname}&sz=32`
+	} catch {
+		return ''
+	}
+}
+
 let currentNavigateUrl: ((url: string) => void) | null = null
 
 export const initNavbar = async () => {
@@ -27,18 +36,20 @@ function renderNavbar(
 	const urlsHtml = settings.urls
 		.map((entry: {name: string; url: string; icon?: string}, i: number) => {
 			const hasName = entry.name.trim().length > 0
-			if (!hasName && entry.icon) {
+			const faviconUrl = entry.icon || getFaviconUrl(entry.url)
+
+			if (!hasName && faviconUrl) {
 				return `
 						<button id="nav-url-${i}" type="button" class="nav-btn nav-btn--icon-only" title="${escapeHtml(entry.url)}">
-							<img src="${escapeHtml(entry.icon)}" alt="" class="nav-icon" />
+							<img src="${escapeHtml(faviconUrl)}" alt="" class="nav-icon" onerror="this.style.display='none'" />
 						</button>
 					`
 			}
 			const label = hasName ? escapeHtml(entry.name) : escapeHtml(entry.url)
-			if (entry.icon) {
+			if (faviconUrl) {
 				return `
 						<button id="nav-url-${i}" type="button" class="nav-btn">
-							<img src="${escapeHtml(entry.icon)}" alt="" class="nav-icon" />
+							<img src="${escapeHtml(faviconUrl)}" alt="" class="nav-icon" onerror="this.style.display='none'" />
 							<span class="nav-label">${label}</span>
 						</button>
 					`
