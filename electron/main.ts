@@ -1,5 +1,5 @@
 import {getSettings, saveSettings, type Settings} from './settings.ts'
-import type {BrowserWindow, Tray} from 'electron'
+import type {BrowserWindow, Tray, Event} from 'electron'
 import {createRequire} from 'node:module'
 import {fileURLToPath} from 'node:url'
 import path from 'node:path'
@@ -86,9 +86,14 @@ function createWindow() {
 	}
 
 	// Save window bounds on close
-	win.on('close', () => {
+	win.on('close', (event: Event) => {
 		const bounds = win?.getBounds() ?? settings.windowBounds
-		saveSettings({...settings, windowBounds: bounds})
+		const currentSettings = getSettings()
+		saveSettings({...currentSettings, windowBounds: bounds})
+		if (currentSettings.minimizeToTray) {
+			event.preventDefault()
+			win?.hide()
+		}
 	})
 
 	// Test active push message to Renderer-process.
@@ -203,6 +208,19 @@ app.whenReady().then(() => {
 		registerHotkey(updatedSettings.hotkey)
 		updateLaunchAtLogin(updatedSettings.launchAtLogin)
 		buildTrayMenu()
+	})
+
+	ipcMain.on('webview:url-changed', (_event, url: string) => {
+		const currentSettings = getSettings()
+		currentSettings.lastActiveUrl = url
+		saveSettings(currentSettings)
+	})
+
+	ipcMain.handle('settings:get-last-url', () => {
+		const settings = getSettings()
+		return (
+			settings.lastActiveUrl || settings.urls[0]?.url || 'https://github.com'
+		)
 	})
 })
 
