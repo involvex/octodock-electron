@@ -31,6 +31,8 @@ function renderNavbar(
 		urls: Array<{name: string; url: string; icon?: string}>
 		hotkey: string
 		navPosition: 'top' | 'left'
+		showNavControls: boolean
+		lastActiveUrl: string
 	},
 ): void {
 	const urlsHtml = settings.urls
@@ -58,15 +60,26 @@ function renderNavbar(
 		})
 		.join('')
 
+	const navControlsHtml = settings.showNavControls
+		? `
+	<div class="nav-controls">
+		<button id="nav-back" type="button" class="nav-ctrl-btn" title="Back">◀</button>
+		<button id="nav-forward" type="button" class="nav-ctrl-btn" title="Forward">▶</button>
+		<button id="nav-reload" type="button" class="nav-ctrl-btn" title="Reload">↻</button>
+	</div>
+`
+		: ''
+
 	app.innerHTML = `
 		<nav id="navbar" data-position="${settings.navPosition}">
 			${urlsHtml}
+			${navControlsHtml}
 			<button id="nav-settings" type="button" class="nav-btn nav-settings-btn" title="Settings">⚙</button>
 		</nav>
 		<main id="content">
 			<webview
 				id="content-view"
-				src="${settings.urls[0]?.url || 'https://github.com'}"
+				src="${settings.lastActiveUrl || settings.urls[0]?.url || 'https://github.com'}"
 				allowpopups
 			></webview>
 		</main>
@@ -102,6 +115,46 @@ function renderNavbar(
 			})
 		},
 	)
+
+	if (settings.showNavControls) {
+		document.getElementById('nav-back')?.addEventListener('click', () => {
+			;(webview as any).goBack?.()
+		})
+		document.getElementById('nav-forward')?.addEventListener('click', () => {
+			;(webview as any).goForward?.()
+		})
+		document.getElementById('nav-reload')?.addEventListener('click', () => {
+			;(webview as any).reload?.()
+		})
+	}
+
+	document.addEventListener('keydown', (e: KeyboardEvent) => {
+		if (!webview) return
+		const mod = e.ctrlKey || e.metaKey
+
+		if (mod && e.key === 'r') {
+			e.preventDefault()
+			;(webview as any).reload?.()
+		}
+
+		if (e.altKey && e.key === 'ArrowLeft') {
+			e.preventDefault()
+			;(webview as any).goBack?.()
+		}
+
+		if (e.altKey && e.key === 'ArrowRight') {
+			e.preventDefault()
+			;(webview as any).goForward?.()
+		}
+
+		if (mod && e.key >= '1' && e.key <= '9') {
+			const index = parseInt(e.key) - 1
+			if (index < settings.urls.length) {
+				e.preventDefault()
+				navigate(settings.urls[index].url)
+			}
+		}
+	})
 }
 
 function escapeHtml(str: string): string {
