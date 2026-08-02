@@ -355,3 +355,32 @@ nav#navbar[data-position='left'] .nav-controls {
 	border-left: none;
 	border-top: 1px solid #333;
 }
+
+/* Settings panel - about and reset */
+.settings-panel__about {
+	opacity: 0.7;
+}
+
+.settings-about-text {
+	margin: 0.25rem 0;
+	font-size: 0.85rem;
+	color: rgba(255, 255, 255, 0.6);
+}
+
+.settings-reset-btn {
+	width: 100%;
+	padding: 0.5rem;
+	background-color: #3a2020;
+	color: #ff6b6b;
+	border: 1px solid #553333;
+	border-radius: 6px;
+	cursor: pointer;
+	font-size: 0.85rem;
+	font-family: inherit;
+	transition: background-color 0.2s;
+}
+
+.settings-reset-btn:hover {
+	background-color: #4a2020;
+	border-color: #ff6b6b;
+}

@@ -60,6 +60,36 @@ async function renderPanel(): Promise<void> {
 				Left sidebar
 			</label>
 		</div>
+		<div class="settings-panel__section">
+			<h3>Startup</h3>
+			<label>
+				<input type="checkbox" id="settings-launch-login" ${settings.launchAtLogin ? 'checked' : ''} />
+				Launch at login
+			</label>
+			<label>
+				<input type="checkbox" id="settings-start-minimized" ${settings.startMinimized ? 'checked' : ''} />
+				Start minimized
+			</label>
+		</div>
+		<div class="settings-panel__section">
+			<h3>Behavior</h3>
+			<label>
+				<input type="checkbox" id="settings-minimize-tray" ${settings.minimizeToTray ? 'checked' : ''} />
+				Minimize to tray on close
+			</label>
+			<label>
+				<input type="checkbox" id="settings-show-nav-controls" ${settings.showNavControls ? 'checked' : ''} />
+				Show navigation controls (back/forward/reload)
+			</label>
+		</div>
+		<div class="settings-panel__section settings-panel__about">
+			<h3>About</h3>
+			<p class="settings-about-text">OctoDock v0.1.0</p>
+			<p class="settings-about-text">A desktop web dock for quick access to your favorite services.</p>
+		</div>
+		<div class="settings-panel__section">
+			<button id="settings-reset" type="button" class="settings-reset-btn">Reset to Defaults</button>
+		</div>
 	`
 
 	document.getElementById('settings-close')?.addEventListener('click', () => {
@@ -103,6 +133,67 @@ async function renderPanel(): Promise<void> {
 			window.ipcRenderer.send('settings:updated')
 		})
 	})
+
+	document
+		.getElementById('settings-launch-login')
+		?.addEventListener('change', async e => {
+			const target = e.target as HTMLInputElement
+			settings.launchAtLogin = target.checked
+			await window.ipcRenderer.invoke('settings:set', settings)
+			window.ipcRenderer.send('settings:updated')
+		})
+
+	document
+		.getElementById('settings-start-minimized')
+		?.addEventListener('change', async e => {
+			const target = e.target as HTMLInputElement
+			settings.startMinimized = target.checked
+			await window.ipcRenderer.invoke('settings:set', settings)
+			window.ipcRenderer.send('settings:updated')
+		})
+
+	document
+		.getElementById('settings-minimize-tray')
+		?.addEventListener('change', async e => {
+			const target = e.target as HTMLInputElement
+			settings.minimizeToTray = target.checked
+			await window.ipcRenderer.invoke('settings:set', settings)
+			window.ipcRenderer.send('settings:updated')
+		})
+
+	document
+		.getElementById('settings-show-nav-controls')
+		?.addEventListener('change', async e => {
+			const target = e.target as HTMLInputElement
+			settings.showNavControls = target.checked
+			await window.ipcRenderer.invoke('settings:set', settings)
+			window.ipcRenderer.send('settings:updated')
+		})
+
+	document
+		.getElementById('settings-reset')
+		?.addEventListener('click', async () => {
+			if (confirm('Reset all settings to defaults? This cannot be undone.')) {
+				const defaultSettings = {
+					windowBounds: {width: 800, height: 600, x: 100, y: 100},
+					urls: [
+						{name: 'GitHub', url: 'https://github.com'},
+						{name: 'NPM', url: 'https://www.npmjs.com/'},
+					],
+					hotkey: 'CmdOrCtrl+Shift+s',
+					showPagesInTray: true,
+					navPosition: 'top' as const,
+					launchAtLogin: false,
+					startMinimized: false,
+					minimizeToTray: false,
+					showNavControls: true,
+					lastActiveUrl: '',
+				}
+				await window.ipcRenderer.invoke('settings:set', defaultSettings)
+				window.ipcRenderer.send('settings:updated')
+				renderPanel()
+			}
+		})
 }
 
 async function renderUrlList(
