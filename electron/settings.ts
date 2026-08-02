@@ -21,6 +21,11 @@ export interface Settings {
 	hotkey: string
 	showPagesInTray: boolean
 	navPosition: 'top' | 'left'
+	launchAtLogin: boolean
+	startMinimized: boolean
+	minimizeToTray: boolean
+	showNavControls: boolean
+	lastActiveUrl: string
 }
 
 const DEFAULT_SETTINGS: Settings = {
@@ -32,6 +37,11 @@ const DEFAULT_SETTINGS: Settings = {
 	hotkey: 'CmdOrCtrl+Shift+s',
 	showPagesInTray: true,
 	navPosition: 'top',
+	launchAtLogin: false,
+	startMinimized: false,
+	minimizeToTray: false,
+	showNavControls: true,
+	lastActiveUrl: '',
 }
 
 function getSettingsPath(): string {
@@ -54,13 +64,40 @@ export function getSettings(): Settings {
 			showPagesInTray:
 				parsed.showPagesInTray ?? DEFAULT_SETTINGS.showPagesInTray,
 			navPosition: parsed.navPosition ?? DEFAULT_SETTINGS.navPosition,
+			launchAtLogin: parsed.launchAtLogin ?? DEFAULT_SETTINGS.launchAtLogin,
+			startMinimized: parsed.startMinimized ?? DEFAULT_SETTINGS.startMinimized,
+			minimizeToTray: parsed.minimizeToTray ?? DEFAULT_SETTINGS.minimizeToTray,
+			showNavControls:
+				parsed.showNavControls ?? DEFAULT_SETTINGS.showNavControls,
+			lastActiveUrl: parsed.lastActiveUrl ?? DEFAULT_SETTINGS.lastActiveUrl,
 		}
 	} catch {
 		return DEFAULT_SETTINGS
 	}
 }
 
+export function backupSettings(): void {
+	const settingsPath = getSettingsPath()
+	const backupPath = settingsPath + '.bak'
+	try {
+		if (fs.existsSync(settingsPath)) {
+			fs.copyFileSync(settingsPath, backupPath)
+		}
+	} catch {
+		// Backup failure is non-fatal
+	}
+}
+
+export function validateUrl(url: string): string {
+	let normalized = url.trim()
+	if (normalized && !normalized.match(/^https?:\/\//i)) {
+		normalized = `https://${normalized}`
+	}
+	return normalized
+}
+
 export function saveSettings(settings: Settings): void {
+	backupSettings()
 	const settingsPath = getSettingsPath()
 	fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2), 'utf-8')
 }
