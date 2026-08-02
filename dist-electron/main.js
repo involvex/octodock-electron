@@ -69,13 +69,12 @@ function w() {
 			preload: t.join(g, "preload.mjs"),
 			webviewTag: !0
 		}
-	}), b.setBounds(e.windowBounds), b.on("close", (t) => {
-		t.preventDefault();
-		let n = b?.getBounds() ?? e.windowBounds;
+	}), b.setBounds(e.windowBounds), b.on("close", () => {
+		let t = b?.getBounds() ?? e.windowBounds;
 		c({
 			...e,
-			windowBounds: n
-		}), b?.hide();
+			windowBounds: t
+		});
 	}), b.webContents.on("did-finish-load", () => {
 		b?.webContents.send("main-process-message", (/* @__PURE__ */ new Date()).toLocaleString()), _ && b?.webContents.openDevTools();
 	}), _ ? b.loadURL(_) : b.loadFile(t.join(y, "index.html"));

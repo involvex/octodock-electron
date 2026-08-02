@@ -1,5 +1,5 @@
 import {getSettings, saveSettings, type Settings} from './settings.ts'
-import type {BrowserWindow, Tray, Event} from 'electron'
+import type {BrowserWindow, Tray} from 'electron'
 import {createRequire} from 'node:module'
 import {fileURLToPath} from 'node:url'
 import path from 'node:path'
@@ -73,12 +73,10 @@ function createWindow() {
 	})
 	win.setBounds(settings.windowBounds)
 
-	// Hide to tray instead of closing
-	win.on('close', (event: Event) => {
-		event.preventDefault()
+	// Save window bounds on close
+	win.on('close', () => {
 		const bounds = win?.getBounds() ?? settings.windowBounds
 		saveSettings({...settings, windowBounds: bounds})
-		win?.hide()
 	})
 
 	// Test active push message to Renderer-process.
