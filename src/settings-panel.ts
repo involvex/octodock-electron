@@ -49,6 +49,17 @@ async function renderPanel(): Promise<void> {
 				Show pages in tray menu
 			</label>
 		</div>
+		<div class="settings-panel__section">
+			<h3>Navigation</h3>
+			<label>
+				<input type="radio" id="settings-nav-top" name="navPosition" value="top" ${settings.navPosition === 'top' ? 'checked' : ''} />
+				Top bar
+			</label>
+			<label>
+				<input type="radio" id="settings-nav-left" name="navPosition" value="left" ${settings.navPosition === 'left' ? 'checked' : ''} />
+				Left sidebar
+			</label>
+		</div>
 	`
 
 	document.getElementById('settings-close')?.addEventListener('click', () => {
@@ -83,6 +94,15 @@ async function renderPanel(): Promise<void> {
 			await window.ipcRenderer.invoke('settings:set', settings)
 			window.ipcRenderer.send('settings:updated')
 		})
+
+	document.querySelectorAll('input[name="navPosition"]').forEach(radio => {
+		radio.addEventListener('change', async e => {
+			const target = e.target as HTMLInputElement
+			settings.navPosition = target.value as 'top' | 'left'
+			await window.ipcRenderer.invoke('settings:set', settings)
+			window.ipcRenderer.send('settings:updated')
+		})
+	})
 }
 
 async function renderUrlList(

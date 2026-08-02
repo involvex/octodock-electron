@@ -18,29 +18,48 @@ export const initNavbar = async () => {
 
 function renderNavbar(
 	app: HTMLDivElement,
-	settings: {urls: Array<{name: string; url: string}>; hotkey: string},
+	settings: {
+		urls: Array<{name: string; url: string; icon?: string}>
+		hotkey: string
+		navPosition: 'top' | 'left'
+	},
 ): void {
 	const urlsHtml = settings.urls
-		.map(
-			(entry: {name: string; url: string}, i: number) => `
-       <button id="nav-url-${i}" type="button">${escapeHtml(entry.name)}</button>
-     `,
-		)
+		.map((entry: {name: string; url: string; icon?: string}, i: number) => {
+			const hasName = entry.name.trim().length > 0
+			if (!hasName && entry.icon) {
+				return `
+						<button id="nav-url-${i}" type="button" class="nav-btn nav-btn--icon-only" title="${escapeHtml(entry.url)}">
+							<img src="${escapeHtml(entry.icon)}" alt="" class="nav-icon" />
+						</button>
+					`
+			}
+			const label = hasName ? escapeHtml(entry.name) : escapeHtml(entry.url)
+			if (entry.icon) {
+				return `
+						<button id="nav-url-${i}" type="button" class="nav-btn">
+							<img src="${escapeHtml(entry.icon)}" alt="" class="nav-icon" />
+							<span class="nav-label">${label}</span>
+						</button>
+					`
+			}
+			return `<button id="nav-url-${i}" type="button" class="nav-btn">${label}</button>`
+		})
 		.join('')
 
 	app.innerHTML = `
-    <nav id="navbar">
-      ${urlsHtml}
-      <button id="nav-settings" type="button" title="Settings">⚙</button>
-    </nav>
-    <main id="content">
-		<webview
-			id="content-view"
-			src="${settings.urls[0]?.url || 'https://github.com'}"
-			allowpopups
-		></webview>
-    </main>
-  `
+		<nav id="navbar" data-position="${settings.navPosition}">
+			${urlsHtml}
+			<button id="nav-settings" type="button" class="nav-btn nav-settings-btn" title="Settings">⚙</button>
+		</nav>
+		<main id="content">
+			<webview
+				id="content-view"
+				src="${settings.urls[0]?.url || 'https://github.com'}"
+				allowpopups
+			></webview>
+		</main>
+	`
 
 	document.getElementById('nav-settings')?.addEventListener('click', () => {
 		;(window as any).toggleSettingsPanel?.()
@@ -65,11 +84,13 @@ function renderNavbar(
 
 	currentNavigateUrl = navigate
 
-	settings.urls.forEach((entry: {name: string; url: string}, i: number) => {
-		document.getElementById(`nav-url-${i}`)?.addEventListener('click', () => {
-			navigate(entry.url)
-		})
-	})
+	settings.urls.forEach(
+		(entry: {name: string; url: string; icon?: string}, i: number) => {
+			document.getElementById(`nav-url-${i}`)?.addEventListener('click', () => {
+				navigate(entry.url)
+			})
+		},
+	)
 }
 
 function escapeHtml(str: string): string {

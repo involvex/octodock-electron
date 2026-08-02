@@ -12,6 +12,7 @@ export interface WindowBounds {
 export interface NavUrl {
 	name: string
 	url: string
+	icon?: string
 }
 
 export interface Settings {
@@ -19,6 +20,7 @@ export interface Settings {
 	urls: NavUrl[]
 	hotkey: string
 	showPagesInTray: boolean
+	navPosition: 'top' | 'left'
 }
 
 const DEFAULT_SETTINGS: Settings = {
@@ -29,6 +31,7 @@ const DEFAULT_SETTINGS: Settings = {
 	],
 	hotkey: 'CmdOrCtrl+Shift+s',
 	showPagesInTray: true,
+	navPosition: 'top',
 }
 
 function getSettingsPath(): string {
@@ -50,6 +53,7 @@ export function getSettings(): Settings {
 			hotkey: parsed.hotkey ?? DEFAULT_SETTINGS.hotkey,
 			showPagesInTray:
 				parsed.showPagesInTray ?? DEFAULT_SETTINGS.showPagesInTray,
+			navPosition: parsed.navPosition ?? DEFAULT_SETTINGS.navPosition,
 		}
 	} catch {
 		return DEFAULT_SETTINGS
