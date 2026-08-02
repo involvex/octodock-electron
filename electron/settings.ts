@@ -26,6 +26,7 @@ export interface Settings {
 	minimizeToTray: boolean
 	showNavControls: boolean
 	lastActiveUrl: string
+	alwaysOnTop: boolean
 }
 
 const DEFAULT_SETTINGS: Settings = {
@@ -42,6 +43,7 @@ const DEFAULT_SETTINGS: Settings = {
 	minimizeToTray: false,
 	showNavControls: true,
 	lastActiveUrl: '',
+	alwaysOnTop: false,
 }
 
 function getSettingsPath(): string {
@@ -70,6 +72,7 @@ export function getSettings(): Settings {
 			showNavControls:
 				parsed.showNavControls ?? DEFAULT_SETTINGS.showNavControls,
 			lastActiveUrl: parsed.lastActiveUrl ?? DEFAULT_SETTINGS.lastActiveUrl,
+			alwaysOnTop: parsed.alwaysOnTop ?? DEFAULT_SETTINGS.alwaysOnTop,
 		}
 	} catch {
 		return DEFAULT_SETTINGS

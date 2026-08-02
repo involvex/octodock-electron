@@ -85,6 +85,7 @@ function createWindow() {
 		},
 	})
 	win.setBounds(settings.windowBounds)
+	win.setAlwaysOnTop(settings.alwaysOnTop)
 
 	if (!settings.startMinimized) {
 		win.show()
@@ -130,6 +131,17 @@ function buildTrayMenu(): void {
 			label: 'Show',
 			click: () => {
 				win?.show()
+			},
+		},
+		{type: 'separator'},
+		{
+			label: `${settings.alwaysOnTop ? '✓ ' : ''}Always on Top`,
+			click: () => {
+				const currentSettings = getSettings()
+				const newValue = !currentSettings.alwaysOnTop
+				win?.setAlwaysOnTop(newValue)
+				saveSettings({...currentSettings, alwaysOnTop: newValue})
+				buildTrayMenu()
 			},
 		},
 	]
