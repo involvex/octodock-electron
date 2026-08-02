@@ -1,49 +1,67 @@
-import { createRequire as e } from "node:module";
-import { fileURLToPath as t } from "node:url";
-import n from "node:path";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
 //#region electron/main.ts
-var { app: r, BrowserWindow: i, Tray: a, Menu: o, nativeImage: s } = e(import.meta.url)("electron"), c = n.dirname(t(import.meta.url));
-process.env.APP_ROOT = n.join(c, "..");
-var l = process.env.VITE_DEV_SERVER_URL, u = n.join(process.env.APP_ROOT, "dist-electron"), d = n.join(process.env.APP_ROOT, "dist");
-process.env.VITE_PUBLIC = l ? n.join(process.env.APP_ROOT, "public") : d;
-var f, p;
-function m() {
-	f = new i({
-		icon: n.join(process.env.VITE_PUBLIC, "icon.ico"),
+var { app, BrowserWindow: BrowserWindowConstructor, Tray: TrayConstructor, Menu, nativeImage } = createRequire(import.meta.url)("electron");
+var __dirname = path.dirname(fileURLToPath(import.meta.url));
+process.env.APP_ROOT = path.join(__dirname, "..");
+var VITE_DEV_SERVER_URL = process.env["VITE_DEV_SERVER_URL"];
+var MAIN_DIST = path.join(process.env.APP_ROOT, "dist-electron");
+var RENDERER_DIST = path.join(process.env.APP_ROOT, "dist");
+process.env.VITE_PUBLIC = VITE_DEV_SERVER_URL ? path.join(process.env.APP_ROOT, "public") : RENDERER_DIST;
+var win;
+var tray;
+function createWindow() {
+	win = new BrowserWindowConstructor({
+		icon: path.join(process.env.VITE_PUBLIC, "icon.ico"),
 		webPreferences: {
-			preload: n.join(c, "preload.mjs"),
-			webviewTag: !0
+			preload: path.join(__dirname, "preload.mjs"),
+			webviewTag: true
 		}
-	}), f.maximize(), f.on("close", (e) => {
-		e.preventDefault(), f?.hide();
-	}), f.webContents.on("did-finish-load", () => {
-		f?.webContents.send("main-process-message", (/* @__PURE__ */ new Date()).toLocaleString());
-	}), l ? f.loadURL(l) : f.loadFile(n.join(d, "index.html"));
+	});
+	win.maximize();
+	win.on("close", (event) => {
+		event.preventDefault();
+		win?.hide();
+	});
+	win.webContents.on("did-finish-load", () => {
+		win?.webContents.send("main-process-message", (/* @__PURE__ */ new Date()).toLocaleString());
+	});
+	if (VITE_DEV_SERVER_URL) win.loadURL(VITE_DEV_SERVER_URL);
+	else win.loadFile(path.join(RENDERER_DIST, "index.html"));
 }
-function h() {
-	let e = n.join(process.env.VITE_PUBLIC, "icon.ico");
-	p = new a(s.createFromPath(e)), p.setToolTip("OctoDock");
-	let t = o.buildFromTemplate([{
+function createTray() {
+	const iconPath = path.join(process.env.VITE_PUBLIC, "icon.ico");
+	tray = new TrayConstructor(nativeImage.createFromPath(iconPath));
+	tray.setToolTip("OctoDock");
+	const contextMenu = Menu.buildFromTemplate([{
 		label: "Show",
 		click: () => {
-			f?.show();
+			win?.show();
 		}
 	}, {
 		label: "Quit",
 		click: () => {
-			r.quit();
+			app.quit();
 		}
 	}]);
-	p.setContextMenu(t), p.on("click", () => {
-		f?.show();
+	tray.setContextMenu(contextMenu);
+	tray.on("click", () => {
+		win?.show();
 	});
 }
-r.on("window-all-closed", () => {
-	process.platform !== "darwin" && (r.quit(), f = null);
-}), r.on("activate", () => {
-	i.getAllWindows().length === 0 && m();
-}), r.whenReady().then(() => {
-	m(), h();
+app.on("window-all-closed", () => {
+	if (process.platform !== "darwin") {
+		app.quit();
+		win = null;
+	}
+});
+app.on("activate", () => {
+	if (BrowserWindowConstructor.getAllWindows().length === 0) createWindow();
+});
+app.whenReady().then(() => {
+	createWindow();
+	createTray();
 });
 //#endregion
-export { u as MAIN_DIST, d as RENDERER_DIST, l as VITE_DEV_SERVER_URL };
+export { MAIN_DIST, RENDERER_DIST, VITE_DEV_SERVER_URL };
