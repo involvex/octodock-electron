@@ -1,3 +1,4 @@
+import {getSettings, saveSettings, type Settings} from './settings.ts'
 import type {BrowserWindow, Tray, Event} from 'electron'
 import {createRequire} from 'node:module'
 import {fileURLToPath} from 'node:url'
@@ -10,6 +11,8 @@ const {
 	Tray: TrayConstructor,
 	Menu,
 	nativeImage,
+	globalShortcut,
+	ipcMain,
 } = require('electron') as typeof import('electron')
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -38,24 +41,31 @@ let win: BrowserWindow | null
 let tray: Tray | null
 
 function createWindow() {
+	const settings = getSettings()
 	win = new BrowserWindowConstructor({
 		icon: path.join(process.env.VITE_PUBLIC, 'icon.ico'),
+		autoHideMenuBar: true,
 		webPreferences: {
 			preload: path.join(__dirname, 'preload.mjs'),
 			webviewTag: true,
 		},
 	})
-	win.maximize()
+	win.setBounds(settings.windowBounds)
 
 	// Hide to tray instead of closing
 	win.on('close', (event: Event) => {
 		event.preventDefault()
+		const bounds = win?.getBounds() ?? settings.windowBounds
+		saveSettings({...settings, windowBounds: bounds})
 		win?.hide()
 	})
 
 	// Test active push message to Renderer-process.
 	win.webContents.on('did-finish-load', () => {
 		win?.webContents.send('main-process-message', new Date().toLocaleString())
+		if (VITE_DEV_SERVER_URL) {
+			win?.webContents.openDevTools()
+		}
 	})
 
 	if (VITE_DEV_SERVER_URL) {
@@ -113,6 +123,22 @@ app.on('activate', () => {
 })
 
 app.whenReady().then(() => {
+	globalShortcut.register('CmdOrCtrl+,', () => {
+		win?.webContents.send('settings:toggle')
+	})
 	createWindow()
 	createTray()
+
+	ipcMain.handle('settings:get', () => {
+		return getSettings()
+	})
+
+	ipcMain.handle('settings:set', (_event, settings: Settings) => {
+		saveSettings(settings)
+		return settings
+	})
+})
+
+app.on('will-quit', () => {
+	globalShortcut.unregisterAll()
 })

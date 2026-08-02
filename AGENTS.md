@@ -14,16 +14,16 @@
 
 ## Technology Stack
 
-| Technology | Version | Purpose |
-|---|---|---|
-| **Electron** | ^43.2.0 | Desktop application framework |
-| **Vite** | ^8.2.0 | Build tool and dev server |
-| **TypeScript** | ^5.2.2 | Type-safe JavaScript |
-| **Bun** | >=1.3.0 | Package manager and runtime |
-| **electron-builder** | ^26.15.3 | App packaging and distribution |
-| **vite-plugin-electron** | ^1.1.0 | Vite-Electron integration |
-| **Prettier** | ^3.9.6 | Code formatting |
-| **@involvex/prettier-config** | ^0.0.5 | Shared Prettier configuration |
+| Technology                    | Version  | Purpose                        |
+| ----------------------------- | -------- | ------------------------------ |
+| **Electron**                  | ^43.2.0  | Desktop application framework  |
+| **Vite**                      | ^8.2.0   | Build tool and dev server      |
+| **TypeScript**                | ^5.2.2   | Type-safe JavaScript           |
+| **Bun**                       | >=1.3.0  | Package manager and runtime    |
+| **electron-builder**          | ^26.15.3 | App packaging and distribution |
+| **vite-plugin-electron**      | ^1.1.0   | Vite-Electron integration      |
+| **Prettier**                  | ^3.9.6   | Code formatting                |
+| **@involvex/prettier-config** | ^0.0.5   | Shared Prettier configuration  |
 
 ---
 
@@ -189,11 +189,11 @@ release/
 
 ### Platform Targets
 
-| Platform | Target | Architecture |
-|---|---|---|
-| macOS | DMG | Universal |
-| Windows | NSIS Installer | x64 |
-| Linux | AppImage | x64 |
+| Platform | Target         | Architecture |
+| -------- | -------------- | ------------ |
+| macOS    | DMG            | Universal    |
+| Windows  | NSIS Installer | x64          |
+| Linux    | AppImage       | x64          |
 
 ### NSIS Installer Options
 
@@ -241,11 +241,11 @@ release/
 
 ## Environment Variables
 
-| Variable | Description |
-|---|---|
+| Variable              | Description                                           |
+| --------------------- | ----------------------------------------------------- |
 | `VITE_DEV_SERVER_URL` | Set automatically in dev mode by vite-plugin-electron |
-| `APP_ROOT` | Root directory of the application |
-| `VITE_PUBLIC` | Path to public assets directory |
+| `APP_ROOT`            | Root directory of the application                     |
+| `VITE_PUBLIC`         | Path to public assets directory                       |
 
 ---
 
