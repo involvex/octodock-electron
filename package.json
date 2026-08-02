@@ -10,16 +10,23 @@
 		"build": "tsc && vite build && electron-builder",
 		"dev": "tsc && vite build && vite",
 		"format": "prettier . --write",
+		"lint": "eslint .",
+		"lint:fix": "eslint . --fix",
 		"preview": "vite preview",
 		"typecheck": "tsc --noEmit"
 	},
 	"prettier": "@involvex/prettier-config",
 	"devDependencies": {
+		"@eslint/js": "^10.0.1",
 		"@involvex/prettier-config": "^0.0.5",
 		"electron": "^43.2.0",
 		"electron-builder": "^26.15.3",
+		"eslint": "^10.8.0",
+		"eslint-config-prettier": "^10.1.8",
+		"globals": "^17.8.0",
 		"prettier": "^3.9.6",
 		"typescript": "^5.2.2",
+		"typescript-eslint": "^8.65.0",
 		"vite": "^8.2.0",
 		"vite-plugin-electron": "^1.1.0",
 		"vite-plugin-electron-renderer": "^1.0.0"
