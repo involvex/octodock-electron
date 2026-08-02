@@ -1,10 +1,10 @@
-import { createRequire } from "node:module";
-import path from "node:path";
-import { app } from "electron";
-import fs from "node:fs";
-import { fileURLToPath } from "node:url";
+import { createRequire as e } from "node:module";
+import t from "node:path";
+import { app as n } from "electron";
+import r from "node:fs";
+import { fileURLToPath as i } from "node:url";
 //#region electron/settings.ts
-var DEFAULT_SETTINGS = {
+var a = {
 	windowBounds: {
 		width: 800,
 		height: 600,
@@ -17,127 +17,111 @@ var DEFAULT_SETTINGS = {
 	}, {
 		name: "NPM",
 		url: "https://www.npmjs.com/"
-	}]
+	}],
+	hotkey: "CmdOrCtrl+Shift+s",
+	showPagesInTray: !0
 };
-function getSettingsPath() {
-	return path.join(app.getPath("userData"), "settings.json");
+function o() {
+	return t.join(n.getPath("userData"), "settings.json");
 }
-function getSettings() {
-	const settingsPath = getSettingsPath();
-	if (!fs.existsSync(settingsPath)) {
-		saveSettings(DEFAULT_SETTINGS);
-		return DEFAULT_SETTINGS;
-	}
+function s() {
+	let e = o();
+	if (!r.existsSync(e)) return c(a), a;
 	try {
-		const raw = fs.readFileSync(settingsPath, "utf-8");
-		const parsed = JSON.parse(raw);
+		let t = r.readFileSync(e, "utf-8"), n = JSON.parse(t);
 		return {
 			windowBounds: {
-				...DEFAULT_SETTINGS.windowBounds,
-				...parsed.windowBounds
+				...a.windowBounds,
+				...n.windowBounds
 			},
-			urls: parsed.urls ?? DEFAULT_SETTINGS.urls
+			urls: n.urls ?? a.urls,
+			hotkey: n.hotkey ?? a.hotkey,
+			showPagesInTray: n.showPagesInTray ?? a.showPagesInTray
 		};
 	} catch {
-		return DEFAULT_SETTINGS;
+		return a;
 	}
 }
-function saveSettings(settings) {
-	const settingsPath = getSettingsPath();
-	fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2), "utf-8");
+function c(e) {
+	let t = o();
+	r.writeFileSync(t, JSON.stringify(e, null, 2), "utf-8");
 }
 //#endregion
 //#region electron/main.ts
-var { app: app$1, BrowserWindow: BrowserWindowConstructor, Tray: TrayConstructor, Menu, nativeImage, globalShortcut, ipcMain } = createRequire(import.meta.url)("electron");
-var __dirname = path.dirname(fileURLToPath(import.meta.url));
-process.env.APP_ROOT = path.join(__dirname, "..");
-var VITE_DEV_SERVER_URL = process.env["VITE_DEV_SERVER_URL"];
-var MAIN_DIST = path.join(process.env.APP_ROOT, "dist-electron");
-var RENDERER_DIST = path.join(process.env.APP_ROOT, "dist");
-process.env.VITE_PUBLIC = VITE_DEV_SERVER_URL ? path.join(process.env.APP_ROOT, "public") : RENDERER_DIST;
-var win;
-var tray;
-function createWindow() {
-	const settings = getSettings();
-	win = new BrowserWindowConstructor({
-		icon: path.join(process.env.VITE_PUBLIC, "icon.ico"),
-		autoHideMenuBar: true,
+var { app: l, BrowserWindow: u, Tray: d, Menu: f, nativeImage: p, globalShortcut: m, ipcMain: h } = e(import.meta.url)("electron"), g = t.dirname(i(import.meta.url));
+process.env.APP_ROOT = t.join(g, "..");
+var _ = process.env.VITE_DEV_SERVER_URL, v = t.join(process.env.APP_ROOT, "dist-electron"), y = t.join(process.env.APP_ROOT, "dist");
+process.env.VITE_PUBLIC = _ ? t.join(process.env.APP_ROOT, "public") : y;
+var b, x, S;
+function C(e) {
+	S && m.unregister(S), m.register(e, () => {
+		b && (b.isVisible() ? b.hide() : b.show());
+	}) ? S = e : console.error("Failed to register global shortcut", e);
+}
+function w() {
+	let e = s();
+	S = e.hotkey, b = new u({
+		icon: t.join(process.env.VITE_PUBLIC, "icon.ico"),
+		autoHideMenuBar: !0,
 		webPreferences: {
-			preload: path.join(__dirname, "preload.mjs"),
-			webviewTag: true
+			preload: t.join(g, "preload.mjs"),
+			webviewTag: !0
 		}
-	});
-	win.setBounds(settings.windowBounds);
-	win.on("close", (event) => {
-		event.preventDefault();
-		const bounds = win?.getBounds() ?? settings.windowBounds;
-		saveSettings({
-			...settings,
-			windowBounds: bounds
+	}), b.setBounds(e.windowBounds), b.on("close", (t) => {
+		t.preventDefault();
+		let n = b?.getBounds() ?? e.windowBounds;
+		c({
+			...e,
+			windowBounds: n
+		}), b?.hide();
+	}), b.webContents.on("did-finish-load", () => {
+		b?.webContents.send("main-process-message", (/* @__PURE__ */ new Date()).toLocaleString()), _ && b?.webContents.openDevTools();
+	}), _ ? b.loadURL(_) : b.loadFile(t.join(y, "index.html"));
+}
+function T() {
+	let e = s(), t = [{
+		label: "Settings",
+		click: () => {
+			b?.webContents.send("settings:toggle");
+		}
+	}, {
+		label: "Show",
+		click: () => {
+			b?.show();
+		}
+	}];
+	e.showPagesInTray && (t.push({ type: "separator" }), e.urls.forEach((e) => {
+		t.push({
+			label: e.name || e.url,
+			click: () => {
+				b?.show(), b?.webContents.send("navigate-to", e.url);
+			}
 		});
-		win?.hide();
-	});
-	win.webContents.on("did-finish-load", () => {
-		win?.webContents.send("main-process-message", (/* @__PURE__ */ new Date()).toLocaleString());
-		if (VITE_DEV_SERVER_URL) win?.webContents.openDevTools();
-	});
-	if (VITE_DEV_SERVER_URL) win.loadURL(VITE_DEV_SERVER_URL);
-	else win.loadFile(path.join(RENDERER_DIST, "index.html"));
-}
-function createTray() {
-	const iconPath = path.join(process.env.VITE_PUBLIC, "icon.ico");
-	tray = new TrayConstructor(nativeImage.createFromPath(iconPath));
-	tray.setToolTip("OctoDock");
-	const contextMenu = Menu.buildFromTemplate([
-		{
-			label: "Settings",
-			click: () => {
-				win?.webContents.send("settings:toggle");
-			}
-		},
-		{
-			label: "Show",
-			click: () => {
-				win?.show();
-			}
-		},
-		{
-			label: "Quit",
-			click: () => {
-				app$1.quit();
-			}
+	}), t.push({ type: "separator" })), t.push({
+		label: "Quit",
+		click: () => {
+			l.quit();
 		}
-	]);
-	tray.setContextMenu(contextMenu);
-	tray.on("click", () => {
-		win?.show();
+	});
+	let n = f.buildFromTemplate(t);
+	x?.setContextMenu(n);
+}
+function E() {
+	let e = t.join(process.env.VITE_PUBLIC, "icon.ico");
+	x = new d(p.createFromPath(e)), x.setToolTip("OctoDock"), T(), x.on("click", () => {
+		b?.show();
 	});
 }
-app$1.on("window-all-closed", () => {
-	if (process.platform !== "darwin") {
-		app$1.quit();
-		win = null;
-	}
-});
-app$1.on("activate", () => {
-	if (BrowserWindowConstructor.getAllWindows().length === 0) createWindow();
-});
-app$1.whenReady().then(() => {
-	if (!globalShortcut.register("CmdOrCtrl+Shift+m", () => {
-		win?.webContents.send("settings:toggle");
-	})) console.error("Failed to register global shortcut CmdOrCtrl+Shift+m");
-	createWindow();
-	createTray();
-	ipcMain.handle("settings:get", () => {
-		return getSettings();
+l.on("window-all-closed", () => {
+	process.platform !== "darwin" && (l.quit(), b = null);
+}), l.on("activate", () => {
+	u.getAllWindows().length === 0 && w();
+}), l.whenReady().then(() => {
+	C(s().hotkey), w(), E(), h.handle("settings:get", () => s()), h.handle("settings:set", (e, t) => (c(t), C(t.hotkey), t)), h.on("settings:updated", () => {
+		C(s().hotkey), T();
 	});
-	ipcMain.handle("settings:set", (_event, settings) => {
-		saveSettings(settings);
-		return settings;
-	});
-});
-app$1.on("will-quit", () => {
-	globalShortcut.unregisterAll();
+}), l.on("will-quit", () => {
+	m.unregisterAll();
 });
 //#endregion
-export { MAIN_DIST, RENDERER_DIST, VITE_DEV_SERVER_URL };
+export { v as MAIN_DIST, y as RENDERER_DIST, _ as VITE_DEV_SERVER_URL };

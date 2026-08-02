@@ -39,9 +39,30 @@ process.env.VITE_PUBLIC = VITE_DEV_SERVER_URL
 
 let win: BrowserWindow | null
 let tray: Tray | null
+let currentHotkey: string
+
+function registerHotkey(hotkey: string): void {
+	if (currentHotkey) {
+		globalShortcut.unregister(currentHotkey)
+	}
+	const registered = globalShortcut.register(hotkey, () => {
+		if (!win) return
+		if (win.isVisible()) {
+			win.hide()
+		} else {
+			win.show()
+		}
+	})
+	if (!registered) {
+		console.error('Failed to register global shortcut', hotkey)
+	} else {
+		currentHotkey = hotkey
+	}
+}
 
 function createWindow() {
 	const settings = getSettings()
+	currentHotkey = settings.hotkey
 	win = new BrowserWindowConstructor({
 		icon: path.join(process.env.VITE_PUBLIC, 'icon.ico'),
 		autoHideMenuBar: true,
@@ -76,13 +97,9 @@ function createWindow() {
 	}
 }
 
-function createTray() {
-	const iconPath = path.join(process.env.VITE_PUBLIC, 'icon.ico')
-	const icon = nativeImage.createFromPath(iconPath)
-	tray = new TrayConstructor(icon)
-	tray.setToolTip('OctoDock')
-
-	const contextMenu = Menu.buildFromTemplate([
+function buildTrayMenu(): void {
+	const settings = getSettings()
+	const menuItems: Electron.MenuItemConstructorOptions[] = [
 		{
 			label: 'Settings',
 			click: () => {
@@ -95,15 +112,40 @@ function createTray() {
 				win?.show()
 			},
 		},
-		{
-			label: 'Quit',
-			click: () => {
-				app.quit()
-			},
-		},
-	])
+	]
 
-	tray.setContextMenu(contextMenu)
+	if (settings.showPagesInTray) {
+		menuItems.push({type: 'separator'})
+		settings.urls.forEach(url => {
+			menuItems.push({
+				label: url.name || url.url,
+				click: () => {
+					win?.show()
+					win?.webContents.send('navigate-to', url.url)
+				},
+			})
+		})
+		menuItems.push({type: 'separator'})
+	}
+
+	menuItems.push({
+		label: 'Quit',
+		click: () => {
+			app.quit()
+		},
+	})
+
+	const contextMenu = Menu.buildFromTemplate(menuItems)
+	tray?.setContextMenu(contextMenu)
+}
+
+function createTray() {
+	const iconPath = path.join(process.env.VITE_PUBLIC, 'icon.ico')
+	const icon = nativeImage.createFromPath(iconPath)
+	tray = new TrayConstructor(icon)
+	tray.setToolTip('OctoDock')
+
+	buildTrayMenu()
 
 	tray.on('click', () => {
 		win?.show()
@@ -129,12 +171,8 @@ app.on('activate', () => {
 })
 
 app.whenReady().then(() => {
-	const registered = globalShortcut.register('CmdOrCtrl+Shift+m', () => {
-		win?.webContents.send('settings:toggle')
-	})
-	if (!registered) {
-		console.error('Failed to register global shortcut CmdOrCtrl+Shift+m')
-	}
+	const settings = getSettings()
+	registerHotkey(settings.hotkey)
 	createWindow()
 	createTray()
 
@@ -144,7 +182,14 @@ app.whenReady().then(() => {
 
 	ipcMain.handle('settings:set', (_event, settings: Settings) => {
 		saveSettings(settings)
+		registerHotkey(settings.hotkey)
 		return settings
+	})
+
+	ipcMain.on('settings:updated', () => {
+		const updatedSettings = getSettings()
+		registerHotkey(updatedSettings.hotkey)
+		buildTrayMenu()
 	})
 })
 

@@ -1,7 +1,25 @@
+let currentNavigateUrl: ((url: string) => void) | null = null
+
 export const initNavbar = async () => {
 	const app = document.querySelector<HTMLDivElement>('#app')!
 	const settings = await window.ipcRenderer.invoke('settings:get')
 
+	renderNavbar(app, settings)
+
+	window.ipcRenderer.on('settings:updated', async () => {
+		const updatedSettings = await window.ipcRenderer.invoke('settings:get')
+		renderNavbar(app, updatedSettings)
+	})
+
+	window.ipcRenderer.on('navigate-to', (_event, url: string) => {
+		currentNavigateUrl?.(url)
+	})
+}
+
+function renderNavbar(
+	app: HTMLDivElement,
+	settings: {urls: Array<{name: string; url: string}>; hotkey: string},
+): void {
 	const urlsHtml = settings.urls
 		.map(
 			(entry: {name: string; url: string}, i: number) => `
@@ -36,12 +54,16 @@ export const initNavbar = async () => {
 	})
 
 	webview.addEventListener('did-finish-load', () => {
-		console.log('Webview finished loading:', (webview as any).getURL())
+		const url = (webview as any).getURL()
+		console.log('Webview finished loading:', url)
+		window.ipcRenderer.send('webview:url-changed', url)
 	})
 
 	const navigate = (url: string) => {
 		webview.setAttribute('src', url)
 	}
+
+	currentNavigateUrl = navigate
 
 	settings.urls.forEach((entry: {name: string; url: string}, i: number) => {
 		document.getElementById(`nav-url-${i}`)?.addEventListener('click', () => {

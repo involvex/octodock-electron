@@ -17,6 +17,8 @@ export interface NavUrl {
 export interface Settings {
 	windowBounds: WindowBounds
 	urls: NavUrl[]
+	hotkey: string
+	showPagesInTray: boolean
 }
 
 const DEFAULT_SETTINGS: Settings = {
@@ -25,6 +27,8 @@ const DEFAULT_SETTINGS: Settings = {
 		{name: 'GitHub', url: 'https://github.com'},
 		{name: 'NPM', url: 'https://www.npmjs.com/'},
 	],
+	hotkey: 'CmdOrCtrl+Shift+s',
+	showPagesInTray: true,
 }
 
 function getSettingsPath(): string {
@@ -43,6 +47,9 @@ export function getSettings(): Settings {
 		return {
 			windowBounds: {...DEFAULT_SETTINGS.windowBounds, ...parsed.windowBounds},
 			urls: parsed.urls ?? DEFAULT_SETTINGS.urls,
+			hotkey: parsed.hotkey ?? DEFAULT_SETTINGS.hotkey,
+			showPagesInTray:
+				parsed.showPagesInTray ?? DEFAULT_SETTINGS.showPagesInTray,
 		}
 	} catch {
 		return DEFAULT_SETTINGS

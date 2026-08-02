@@ -38,6 +38,17 @@ async function renderPanel(): Promise<void> {
 			<div id="settings-urls"></div>
 			<button id="settings-add-url" type="button">+ Add URL</button>
 		</div>
+		<div class="settings-panel__section">
+			<h3>Global Hotkey</h3>
+			<input type="text" id="settings-hotkey" value="${escapeHtml(settings.hotkey)}" placeholder="CmdOrCtrl+Shift+s" />
+		</div>
+		<div class="settings-panel__section">
+			<h3>Tray</h3>
+			<label>
+				<input type="checkbox" id="settings-show-url-in-tray" ${settings.showPagesInTray ? 'checked' : ''} />
+				Show pages in tray menu
+			</label>
+		</div>
 	`
 
 	document.getElementById('settings-close')?.addEventListener('click', () => {
@@ -51,7 +62,26 @@ async function renderPanel(): Promise<void> {
 		?.addEventListener('click', async () => {
 			settings.urls.push({name: '', url: ''})
 			await window.ipcRenderer.invoke('settings:set', settings)
+			window.ipcRenderer.send('settings:updated')
 			renderUrlList(settings.urls)
+		})
+
+	document
+		.getElementById('settings-hotkey')
+		?.addEventListener('change', async e => {
+			const target = e.target as HTMLInputElement
+			settings.hotkey = target.value
+			await window.ipcRenderer.invoke('settings:set', settings)
+			window.ipcRenderer.send('settings:updated')
+		})
+
+	document
+		.getElementById('settings-show-url-in-tray')
+		?.addEventListener('change', async e => {
+			const target = e.target as HTMLInputElement
+			settings.showPagesInTray = target.checked
+			await window.ipcRenderer.invoke('settings:set', settings)
+			window.ipcRenderer.send('settings:updated')
 		})
 }
 
@@ -83,7 +113,7 @@ async function renderUrlList(
 			const settings = await window.ipcRenderer.invoke('settings:get')
 			settings.urls = urls
 			await window.ipcRenderer.invoke('settings:set', settings)
-			renderUrlList(urls)
+			window.ipcRenderer.send('settings:updated')
 		}
 
 		nameInput.addEventListener('input', updateEntry)
@@ -93,6 +123,7 @@ async function renderUrlList(
 			const settings = await window.ipcRenderer.invoke('settings:get')
 			settings.urls = urls
 			await window.ipcRenderer.invoke('settings:set', settings)
+			window.ipcRenderer.send('settings:updated')
 			renderUrlList(urls)
 		})
 

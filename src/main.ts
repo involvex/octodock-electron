@@ -8,3 +8,7 @@ initSettingsPanel()
 window.ipcRenderer.on('main-process-message', (_event, message) => {
 	console.log(message)
 })
+
+window.ipcRenderer.on('settings:updated', () => {
+	console.log('Settings updated')
+})
