@@ -1,0 +1,395 @@
+# Review package: 444000f..HEAD
+
+## Commits
+e6e57b0 feat: add switchable sidebar/top navigation bar position
+
+## Files changed
+ electron/settings.ts  |  4 +++
+ src/navbar.ts         | 67 +++++++++++++++++++++++++++---------------
+ src/settings-panel.ts | 20 +++++++++++++
+ src/style.css         | 80 +++++++++++++++++++++++++++++++++++++++++++++++++--
+ 4 files changed, 146 insertions(+), 25 deletions(-)
+
+## Diff
+diff --git a/electron/settings.ts b/electron/settings.ts
+index d6d0b05..e42f95d 100644
+--- a/electron/settings.ts
++++ b/electron/settings.ts
+@@ -5,37 +5,40 @@ import fs from 'node:fs'
+ export interface WindowBounds {
+ 	width: number
+ 	height: number
+ 	x: number
+ 	y: number
+ }
+ 
+ export interface NavUrl {
+ 	name: string
+ 	url: string
++	icon?: string
+ }
+ 
+ export interface Settings {
+ 	windowBounds: WindowBounds
+ 	urls: NavUrl[]
+ 	hotkey: string
+ 	showPagesInTray: boolean
++	navPosition: 'top' | 'left'
+ }
+ 
+ const DEFAULT_SETTINGS: Settings = {
+ 	windowBounds: {width: 800, height: 600, x: 100, y: 100},
+ 	urls: [
+ 		{name: 'GitHub', url: 'https://github.com'},
+ 		{name: 'NPM', url: 'https://www.npmjs.com/'},
+ 	],
+ 	hotkey: 'CmdOrCtrl+Shift+s',
+ 	showPagesInTray: true,
++	navPosition: 'top',
+ }
+ 
+ function getSettingsPath(): string {
+ 	return path.join(app.getPath('userData'), 'settings.json')
+ }
+ 
+ export function getSettings(): Settings {
+ 	const settingsPath = getSettingsPath()
+ 	if (!fs.existsSync(settingsPath)) {
+ 		saveSettings(DEFAULT_SETTINGS)
+@@ -43,20 +46,21 @@ export function getSettings(): Settings {
+ 	}
+ 	try {
+ 		const raw = fs.readFileSync(settingsPath, 'utf-8')
+ 		const parsed = JSON.parse(raw) as Settings
+ 		return {
+ 			windowBounds: {...DEFAULT_SETTINGS.windowBounds, ...parsed.windowBounds},
+ 			urls: parsed.urls ?? DEFAULT_SETTINGS.urls,
+ 			hotkey: parsed.hotkey ?? DEFAULT_SETTINGS.hotkey,
+ 			showPagesInTray:
+ 				parsed.showPagesInTray ?? DEFAULT_SETTINGS.showPagesInTray,
++			navPosition: parsed.navPosition ?? DEFAULT_SETTINGS.navPosition,
+ 		}
+ 	} catch {
+ 		return DEFAULT_SETTINGS
+ 	}
+ }
+ 
+ export function saveSettings(settings: Settings): void {
+ 	const settingsPath = getSettingsPath()
+ 	fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2), 'utf-8')
+ }
+diff --git a/src/navbar.ts b/src/navbar.ts
+index 8f9818f..919738f 100644
+--- a/src/navbar.ts
++++ b/src/navbar.ts
+@@ -11,43 +11,62 @@ export const initNavbar = async () => {
+ 		renderNavbar(app, updatedSettings)
+ 	})
+ 
+ 	window.ipcRenderer.on('navigate-to', (_event, url: string) => {
+ 		currentNavigateUrl?.(url)
+ 	})
+ }
+ 
+ function renderNavbar(
+ 	app: HTMLDivElement,
+-	settings: {urls: Array<{name: string; url: string}>; hotkey: string},
++	settings: {
++		urls: Array<{name: string; url: string; icon?: string}>
++		hotkey: string
++		navPosition: 'top' | 'left'
++	},
+ ): void {
+ 	const urlsHtml = settings.urls
+-		.map(
+-			(entry: {name: string; url: string}, i: number) => `
+-       <button id="nav-url-${i}" type="button">${escapeHtml(entry.name)}</button>
+-     `,
+-		)
++		.map((entry: {name: string; url: string; icon?: string}, i: number) => {
++			const hasName = entry.name.trim().length > 0
++			if (!hasName && entry.icon) {
++				return `
++						<button id="nav-url-${i}" type="button" class="nav-btn nav-btn--icon-only" title="${escapeHtml(entry.url)}">
++							<img src="${escapeHtml(entry.icon)}" alt="" class="nav-icon" />
++						</button>
++					`
++			}
++			const label = hasName ? escapeHtml(entry.name) : escapeHtml(entry.url)
++			if (entry.icon) {
++				return `
++						<button id="nav-url-${i}" type="button" class="nav-btn">
++							<img src="${escapeHtml(entry.icon)}" alt="" class="nav-icon" />
++							<span class="nav-label">${label}</span>
++						</button>
++					`
++			}
++			return `<button id="nav-url-${i}" type="button" class="nav-btn">${label}</button>`
++		})
+ 		.join('')
+ 
+ 	app.innerHTML = `
+-    <nav id="navbar">
+-      ${urlsHtml}
+-      <button id="nav-settings" type="button" title="Settings">⚙</button>
+-    </nav>
+-    <main id="content">
+-		<webview
+-			id="content-view"
+-			src="${settings.urls[0]?.url || 'https://github.com'}"
+-			allowpopups
+-		></webview>
+-    </main>
+-  `
++		<nav id="navbar" data-position="${settings.navPosition}">
++			${urlsHtml}
++			<button id="nav-settings" type="button" class="nav-btn nav-settings-btn" title="Settings">⚙</button>
++		</nav>
++		<main id="content">
++			<webview
++				id="content-view"
++				src="${settings.urls[0]?.url || 'https://github.com'}"
++				allowpopups
++			></webview>
++		</main>
++	`
+ 
+ 	document.getElementById('nav-settings')?.addEventListener('click', () => {
+ 		;(window as any).toggleSettingsPanel?.()
+ 	})
+ 
+ 	const webview = document.getElementById('content-view') as HTMLElement | null
+ 	if (!webview) return
+ 
+ 	webview.addEventListener('did-fail-load', _e => {
+ 		console.error('Webview failed to load:', (webview as any).getURL())
+@@ -58,24 +77,26 @@ function renderNavbar(
+ 		console.log('Webview finished loading:', url)
+ 		window.ipcRenderer.send('webview:url-changed', url)
+ 	})
+ 
+ 	const navigate = (url: string) => {
+ 		webview.setAttribute('src', url)
+ 	}
+ 
+ 	currentNavigateUrl = navigate
+ 
+-	settings.urls.forEach((entry: {name: string; url: string}, i: number) => {
+-		document.getElementById(`nav-url-${i}`)?.addEventListener('click', () => {
+-			navigate(entry.url)
+-		})
+-	})
++	settings.urls.forEach(
++		(entry: {name: string; url: string; icon?: string}, i: number) => {
++			document.getElementById(`nav-url-${i}`)?.addEventListener('click', () => {
++				navigate(entry.url)
++			})
++		},
++	)
+ }
+ 
+ function escapeHtml(str: string): string {
+ 	return str
+ 		.replace(/&/g, '&amp;')
+ 		.replace(/</g, '&lt;')
+ 		.replace(/>/g, '&gt;')
+ 		.replace(/"/g, '&quot;')
+ }
+diff --git a/src/settings-panel.ts b/src/settings-panel.ts
+index 5225db4..fe128cf 100644
+--- a/src/settings-panel.ts
++++ b/src/settings-panel.ts
+@@ -42,20 +42,31 @@ async function renderPanel(): Promise<void> {
+ 			<h3>Global Hotkey</h3>
+ 			<input type="text" id="settings-hotkey" value="${escapeHtml(settings.hotkey)}" placeholder="CmdOrCtrl+Shift+s" />
+ 		</div>
+ 		<div class="settings-panel__section">
+ 			<h3>Tray</h3>
+ 			<label>
+ 				<input type="checkbox" id="settings-show-url-in-tray" ${settings.showPagesInTray ? 'checked' : ''} />
+ 				Show pages in tray menu
+ 			</label>
+ 		</div>
++		<div class="settings-panel__section">
++			<h3>Navigation</h3>
++			<label>
++				<input type="radio" id="settings-nav-top" name="navPosition" value="top" ${settings.navPosition === 'top' ? 'checked' : ''} />
++				Top bar
++			</label>
++			<label>
++				<input type="radio" id="settings-nav-left" name="navPosition" value="left" ${settings.navPosition === 'left' ? 'checked' : ''} />
++				Left sidebar
++			</label>
++		</div>
+ 	`
+ 
+ 	document.getElementById('settings-close')?.addEventListener('click', () => {
+ 		togglePanel()
+ 	})
+ 
+ 	renderUrlList(settings.urls)
+ 
+ 	document
+ 		.getElementById('settings-add-url')
+@@ -76,20 +87,29 @@ async function renderPanel(): Promise<void> {
+ 		})
+ 
+ 	document
+ 		.getElementById('settings-show-url-in-tray')
+ 		?.addEventListener('change', async e => {
+ 			const target = e.target as HTMLInputElement
+ 			settings.showPagesInTray = target.checked
+ 			await window.ipcRenderer.invoke('settings:set', settings)
+ 			window.ipcRenderer.send('settings:updated')
+ 		})
++
++	document.querySelectorAll('input[name="navPosition"]').forEach(radio => {
++		radio.addEventListener('change', async e => {
++			const target = e.target as HTMLInputElement
++			settings.navPosition = target.value as 'top' | 'left'
++			await window.ipcRenderer.invoke('settings:set', settings)
++			window.ipcRenderer.send('settings:updated')
++		})
++	})
+ }
+ 
+ async function renderUrlList(
+ 	urls: Array<{name: string; url: string}>,
+ ): Promise<void> {
+ 	const container = document.getElementById('settings-urls')
+ 	if (!container) return
+ 
+ 	container.innerHTML = ''
+ 	urls.forEach((entry, index) => {
+diff --git a/src/style.css b/src/style.css
+index 0279eb0..1cc1aea 100644
+--- a/src/style.css
++++ b/src/style.css
+@@ -41,20 +41,24 @@ h1 {
+ 	line-height: 1.1;
+ }
+ 
+ #app {
+ 	width: 100%;
+ 	height: 100%;
+ 	display: flex;
+ 	flex-direction: column;
+ }
+ 
++#app:has(nav#navbar[data-position='left']) {
++	flex-direction: row;
++}
++
+ .logo {
+ 	height: 6em;
+ 	padding: 1.5em;
+ 	will-change: filter;
+ 	transition: filter 300ms;
+ }
+ .logo:hover {
+ 	filter: drop-shadow(0 0 2em #646cffaa);
+ }
+ .logo.vanilla:hover {
+@@ -94,28 +98,100 @@ button:focus-visible {
+ 		background-color: #ffffff;
+ 	}
+ 	a:hover {
+ 		color: #747bff;
+ 	}
+ 	button {
+ 		background-color: #f9f9f9;
+ 	}
+ }
+ 
+-nav#navbar {
++nav#navbar[data-position='top'] {
+ 	flex-shrink: 0;
+ 	display: flex;
+ 	align-items: center;
+ 	gap: 0.5rem;
+-	padding: 1rem 2rem;
++	padding: 0.5rem 1rem;
+ 	background-color: #242424;
+ 	z-index: 10;
++	flex-wrap: wrap;
++}
++
++nav#navbar[data-position='left'] {
++	flex-shrink: 0;
++	display: flex;
++	flex-direction: column;
++	align-items: stretch;
++	gap: 0.25rem;
++	padding: 0.5rem;
++	background-color: #242424;
++	z-index: 10;
++	width: 48px;
++	overflow-y: auto;
++	overflow-x: hidden;
++}
++
++.nav-btn {
++	border-radius: 8px;
++	border: 1px solid transparent;
++	padding: 0.5rem 0.75rem;
++	font-size: 0.85rem;
++	font-weight: 500;
++	font-family: inherit;
++	background-color: #1a1a1a;
++	cursor: pointer;
++	transition: border-color 0.25s;
++	display: flex;
++	align-items: center;
++	gap: 0.4rem;
++	white-space: nowrap;
++	text-overflow: ellipsis;
++	overflow: hidden;
++}
++
++.nav-btn:hover {
++	border-color: #646cff;
++}
++
++.nav-btn:focus,
++.nav-btn:focus-visible {
++	outline: 4px auto -webkit-focus-ring-color;
++}
++
++.nav-btn--icon-only {
++	justify-content: center;
++	padding: 0.5rem;
++}
++
++nav#navbar[data-position='left'] .nav-btn {
++	justify-content: center;
++	padding: 0.5rem;
++}
++
++nav#navbar[data-position='left'] .nav-btn .nav-label {
++	display: none;
++}
++
++nav#navbar[data-position='top'] .nav-btn .nav-label {
++	display: inline;
++}
++
++nav#navbar[data-position='left'] .nav-settings-btn {
++	margin-top: auto;
++}
++
++.nav-icon {
++	width: 16px;
++	height: 16px;
++	flex-shrink: 0;
++	object-fit: contain;
++	border-radius: 2px;
+ }
+ 
+ #content {
+ 	flex: 1;
+ 	display: flex;
+ 	min-height: 0;
+ 	width: 100%;
+ 	height: 100%;
+ }
+ 

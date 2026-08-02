@@ -1,0 +1,1 @@
+ echo "# Review package: e6e57b0..HEAD"; echo; echo "## Commits"; git log --oneline e6e57b0..HEAD; echo; echo "## Files changed"; git diff --stat e6e57b0..HEAD; echo; echo "## Diff"; git diff -U10 e6e57b0..HEAD; 

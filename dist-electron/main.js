@@ -19,7 +19,8 @@ var a = {
 		url: "https://www.npmjs.com/"
 	}],
 	hotkey: "CmdOrCtrl+Shift+s",
-	showPagesInTray: !0
+	showPagesInTray: !0,
+	navPosition: "top"
 };
 function o() {
 	return t.join(n.getPath("userData"), "settings.json");
@@ -36,7 +37,8 @@ function s() {
 			},
 			urls: n.urls ?? a.urls,
 			hotkey: n.hotkey ?? a.hotkey,
-			showPagesInTray: n.showPagesInTray ?? a.showPagesInTray
+			showPagesInTray: n.showPagesInTray ?? a.showPagesInTray,
+			navPosition: n.navPosition ?? a.navPosition
 		};
 	} catch {
 		return a;
