@@ -230,6 +230,20 @@ async function renderUrlList(
 			window.ipcRenderer.send('settings:updated')
 		}
 
+		urlInput.addEventListener('blur', async () => {
+			const validated = await window.ipcRenderer.invoke(
+				'settings:validate-url',
+				urlInput.value,
+			)
+			if (validated !== urlInput.value) {
+				urlInput.value = validated
+				entry.url = validated
+				const settings = await window.ipcRenderer.invoke('settings:get')
+				settings.urls = urls
+				await window.ipcRenderer.invoke('settings:set', settings)
+				window.ipcRenderer.send('settings:updated')
+			}
+		})
 		iconInput.addEventListener('input', updateEntry)
 		nameInput.addEventListener('input', updateEntry)
 		urlInput.addEventListener('input', updateEntry)

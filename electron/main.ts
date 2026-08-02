@@ -1,4 +1,9 @@
-import {getSettings, saveSettings, type Settings} from './settings.ts'
+import {
+	getSettings,
+	saveSettings,
+	validateUrl,
+	type Settings,
+} from './settings.ts'
 import type {BrowserWindow, Tray, Event} from 'electron'
 import {createRequire} from 'node:module'
 import {fileURLToPath} from 'node:url'
@@ -214,6 +219,10 @@ app.whenReady().then(() => {
 		const currentSettings = getSettings()
 		currentSettings.lastActiveUrl = url
 		saveSettings(currentSettings)
+	})
+
+	ipcMain.handle('settings:validate-url', (_event, url: string) => {
+		return validateUrl(url)
 	})
 
 	ipcMain.handle('settings:get-last-url', () => {
