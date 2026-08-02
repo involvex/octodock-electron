@@ -41,6 +41,13 @@ let win: BrowserWindow | null
 let tray: Tray | null
 let currentHotkey: string
 
+function updateLaunchAtLogin(enabled: boolean): void {
+	app.setLoginItemSettings({
+		openAtLogin: enabled,
+		openAsHidden: enabled,
+	})
+}
+
 function registerHotkey(hotkey: string): void {
 	if (currentHotkey) {
 		globalShortcut.unregister(currentHotkey)
@@ -66,12 +73,17 @@ function createWindow() {
 	win = new BrowserWindowConstructor({
 		icon: path.join(process.env.VITE_PUBLIC, 'icon.ico'),
 		autoHideMenuBar: true,
+		show: false,
 		webPreferences: {
 			preload: path.join(__dirname, 'preload.mjs'),
 			webviewTag: true,
 		},
 	})
 	win.setBounds(settings.windowBounds)
+
+	if (!settings.startMinimized) {
+		win.show()
+	}
 
 	// Save window bounds on close
 	win.on('close', () => {
@@ -173,6 +185,7 @@ app.whenReady().then(() => {
 	registerHotkey(settings.hotkey)
 	createWindow()
 	createTray()
+	updateLaunchAtLogin(settings.launchAtLogin)
 
 	ipcMain.handle('settings:get', () => {
 		return getSettings()
@@ -181,12 +194,14 @@ app.whenReady().then(() => {
 	ipcMain.handle('settings:set', (_event, settings: Settings) => {
 		saveSettings(settings)
 		registerHotkey(settings.hotkey)
+		updateLaunchAtLogin(settings.launchAtLogin)
 		return settings
 	})
 
 	ipcMain.on('settings:updated', () => {
 		const updatedSettings = getSettings()
 		registerHotkey(updatedSettings.hotkey)
+		updateLaunchAtLogin(updatedSettings.launchAtLogin)
 		buildTrayMenu()
 	})
 })
