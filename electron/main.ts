@@ -2,6 +2,7 @@ import {
 	getSettings,
 	saveSettings,
 	validateUrl,
+	buildSearchUrl,
 	type Settings,
 } from './settings.ts'
 import type {BrowserWindow, Tray, Event} from 'electron'
@@ -45,6 +46,8 @@ process.env.VITE_PUBLIC = VITE_DEV_SERVER_URL
 let win: BrowserWindow | null
 let tray: Tray | null
 let currentHotkey: string
+let currentPaletteShortcut: string
+let forceQuitting = false
 
 function updateLaunchAtLogin(enabled: boolean): void {
 	app.setLoginItemSettings({
@@ -72,6 +75,25 @@ function registerHotkey(hotkey: string): void {
 	}
 }
 
+function registerPaletteShortcut(shortcut: string): void {
+	if (currentPaletteShortcut) {
+		globalShortcut.unregister(currentPaletteShortcut)
+	}
+	if (!shortcut.trim()) return
+	const registered = globalShortcut.register(shortcut, () => {
+		if (!win) return
+		if (!win.isVisible()) {
+			win.show()
+		}
+		win.webContents.send('palette:toggle')
+	})
+	if (!registered) {
+		console.error('Failed to register palette shortcut', shortcut)
+	} else {
+		currentPaletteShortcut = shortcut
+	}
+}
+
 function createWindow() {
 	const settings = getSettings()
 	currentHotkey = settings.hotkey
@@ -96,7 +118,7 @@ function createWindow() {
 		const bounds = win?.getBounds() ?? settings.windowBounds
 		const currentSettings = getSettings()
 		saveSettings({...currentSettings, windowBounds: bounds})
-		if (currentSettings.minimizeToTray) {
+		if (!forceQuitting && currentSettings.minimizeToTray) {
 			event.preventDefault()
 			win?.hide()
 		}
@@ -163,6 +185,7 @@ function buildTrayMenu(): void {
 	menuItems.push({
 		label: 'Quit',
 		click: () => {
+			forceQuitting = true
 			app.quit()
 		},
 	})
@@ -205,6 +228,7 @@ app.on('activate', () => {
 app.whenReady().then(() => {
 	const settings = getSettings()
 	registerHotkey(settings.hotkey)
+	registerPaletteShortcut(settings.paletteShortcut || 'CmdOrCtrl+Shift+P')
 	createWindow()
 	createTray()
 	updateLaunchAtLogin(settings.launchAtLogin)
@@ -216,6 +240,7 @@ app.whenReady().then(() => {
 	ipcMain.handle('settings:set', (_event, settings: Settings) => {
 		saveSettings(settings)
 		registerHotkey(settings.hotkey)
+		registerPaletteShortcut(settings.paletteShortcut)
 		updateLaunchAtLogin(settings.launchAtLogin)
 		return settings
 	})
@@ -223,6 +248,7 @@ app.whenReady().then(() => {
 	ipcMain.on('settings:updated', () => {
 		const updatedSettings = getSettings()
 		registerHotkey(updatedSettings.hotkey)
+		registerPaletteShortcut(updatedSettings.paletteShortcut)
 		updateLaunchAtLogin(updatedSettings.launchAtLogin)
 		buildTrayMenu()
 	})
@@ -242,6 +268,35 @@ app.whenReady().then(() => {
 		return (
 			settings.lastActiveUrl || settings.urls[0]?.url || 'https://github.com'
 		)
+	})
+
+	ipcMain.handle('url:build-search', (_event, query: string) => {
+		const settings = getSettings()
+		return buildSearchUrl(settings.searchEngine, query)
+	})
+
+	ipcMain.handle(
+		'settings:validate-hotkey',
+		(_event, hotkey: string): boolean => {
+			if (!hotkey.trim()) return false
+			try {
+				const registered = globalShortcut.register(hotkey, () => {})
+				if (registered) {
+					globalShortcut.unregister(hotkey)
+				}
+				return registered
+			} catch {
+				return false
+			}
+		},
+	)
+
+	ipcMain.on('settings:toggle-always-on-top', () => {
+		const currentSettings = getSettings()
+		const newValue = !currentSettings.alwaysOnTop
+		win?.setAlwaysOnTop(newValue)
+		saveSettings({...currentSettings, alwaysOnTop: newValue})
+		buildTrayMenu()
 	})
 })
 

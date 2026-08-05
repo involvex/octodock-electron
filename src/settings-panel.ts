@@ -1,5 +1,29 @@
+import {escapeHtml, debounce} from './utils.ts'
+
 let panelVisible = false
 let panelElement: HTMLElement | null = null
+
+function showToast(message: string): void {
+	const existing = document.getElementById('settings-toast')
+	if (existing) existing.remove()
+	const toast = document.createElement('div')
+	toast.id = 'settings-toast'
+	toast.className = 'settings-toast'
+	toast.textContent = message
+	document.body.appendChild(toast)
+	setTimeout(() => toast.remove(), 3000)
+}
+
+async function saveSettingsSafe(settings: unknown): Promise<boolean> {
+	try {
+		await window.ipcRenderer.invoke('settings:set', settings)
+		window.ipcRenderer.send('settings:updated')
+		return true
+	} catch {
+		showToast('Failed to save settings')
+		return false
+	}
+}
 
 export const initSettingsPanel = () => {
 	const app = document.querySelector<HTMLDivElement>('#app')!
@@ -10,7 +34,7 @@ export const initSettingsPanel = () => {
 	panelElement.classList.add('settings-panel')
 	app.appendChild(panelElement)
 
-	;(window as any).toggleSettingsPanel = togglePanel
+	window.toggleSettingsPanel = togglePanel
 	window.ipcRenderer.on('settings:toggle', togglePanel)
 }
 
@@ -41,6 +65,24 @@ async function renderPanel(): Promise<void> {
 		<div class="settings-panel__section">
 			<h3>Global Hotkey</h3>
 			<input type="text" id="settings-hotkey" value="${escapeHtml(settings.hotkey)}" placeholder="CmdOrCtrl+Shift+s" />
+		</div>
+		<div class="settings-panel__section">
+			<h3>Command Palette Shortcut</h3>
+			<input type="text" id="settings-palette-shortcut" value="${escapeHtml(settings.paletteShortcut || 'CmdOrCtrl+Shift+P')}" placeholder="CmdOrCtrl+Shift+P" />
+			<p class="settings-hint">Press this shortcut to open the command palette</p>
+		</div>
+		<div class="settings-panel__section">
+			<h3>Search Engine</h3>
+			<select id="settings-search-engine">
+				<option value="google" ${settings.searchEngine?.provider === 'google' ? 'selected' : ''}>Google</option>
+				<option value="bing" ${settings.searchEngine?.provider === 'bing' ? 'selected' : ''}>Bing</option>
+				<option value="duckduckgo" ${settings.searchEngine?.provider === 'duckduckgo' ? 'selected' : ''}>DuckDuckGo</option>
+				<option value="custom" ${settings.searchEngine?.provider === 'custom' ? 'selected' : ''}>Custom</option>
+			</select>
+			<div id="settings-custom-search-template" style="display: ${settings.searchEngine?.provider === 'custom' ? 'block' : 'none'};">
+				<input type="text" id="settings-custom-template" value="${escapeHtml(settings.searchEngine?.customTemplate || '')}" placeholder="https://example.com/search?q=QUERY" />
+				<p class="settings-hint">Use QUERY as placeholder for the search term</p>
+			</div>
 		</div>
 		<div class="settings-panel__section">
 			<h3>Tray</h3>
@@ -81,6 +123,10 @@ async function renderPanel(): Promise<void> {
 				<input type="checkbox" id="settings-show-nav-controls" ${settings.showNavControls ? 'checked' : ''} />
 				Show navigation controls (back/forward/reload)
 			</label>
+			<label>
+				<input type="checkbox" id="settings-show-address-bar" ${settings.showAddressBar ? 'checked' : ''} />
+				Show address bar
+			</label>
 		</div>
 		<div class="settings-panel__section settings-panel__about">
 			<h3>About</h3>
@@ -102,8 +148,7 @@ async function renderPanel(): Promise<void> {
 		.getElementById('settings-add-url')
 		?.addEventListener('click', async () => {
 			settings.urls.push({name: '', url: '', icon: undefined})
-			await window.ipcRenderer.invoke('settings:set', settings)
-			window.ipcRenderer.send('settings:updated')
+			await saveSettingsSafe(settings)
 			renderUrlList(settings.urls)
 		})
 
@@ -112,8 +157,52 @@ async function renderPanel(): Promise<void> {
 		?.addEventListener('change', async e => {
 			const target = e.target as HTMLInputElement
 			settings.hotkey = target.value
-			await window.ipcRenderer.invoke('settings:set', settings)
-			window.ipcRenderer.send('settings:updated')
+			await saveSettingsSafe(settings)
+		})
+
+	document
+		.getElementById('settings-palette-shortcut')
+		?.addEventListener('change', async e => {
+			const target = e.target as HTMLInputElement
+			const valid = await window.ipcRenderer.invoke(
+				'settings:validate-hotkey',
+				target.value,
+			)
+			if (!valid && target.value.trim()) {
+				target.style.borderColor = '#ff6b6b'
+				return
+			}
+			target.style.borderColor = ''
+			settings.paletteShortcut = target.value
+			await saveSettingsSafe(settings)
+		})
+
+	document
+		.getElementById('settings-search-engine')
+		?.addEventListener('change', async e => {
+			const target = e.target as HTMLSelectElement
+			const customDiv = document.getElementById(
+				'settings-custom-search-template',
+			)
+			if (customDiv) {
+				customDiv.style.display = target.value === 'custom' ? 'block' : 'none'
+			}
+			settings.searchEngine = {
+				...settings.searchEngine,
+				provider: target.value as 'google' | 'bing' | 'duckduckgo' | 'custom',
+			}
+			await saveSettingsSafe(settings)
+		})
+
+	document
+		.getElementById('settings-custom-template')
+		?.addEventListener('change', async e => {
+			const target = e.target as HTMLInputElement
+			settings.searchEngine = {
+				...settings.searchEngine,
+				customTemplate: target.value,
+			}
+			await saveSettingsSafe(settings)
 		})
 
 	document
@@ -121,16 +210,14 @@ async function renderPanel(): Promise<void> {
 		?.addEventListener('change', async e => {
 			const target = e.target as HTMLInputElement
 			settings.showPagesInTray = target.checked
-			await window.ipcRenderer.invoke('settings:set', settings)
-			window.ipcRenderer.send('settings:updated')
+			await saveSettingsSafe(settings)
 		})
 
 	document.querySelectorAll('input[name="navPosition"]').forEach(radio => {
 		radio.addEventListener('change', async e => {
 			const target = e.target as HTMLInputElement
 			settings.navPosition = target.value as 'top' | 'left'
-			await window.ipcRenderer.invoke('settings:set', settings)
-			window.ipcRenderer.send('settings:updated')
+			await saveSettingsSafe(settings)
 		})
 	})
 
@@ -139,8 +226,7 @@ async function renderPanel(): Promise<void> {
 		?.addEventListener('change', async e => {
 			const target = e.target as HTMLInputElement
 			settings.launchAtLogin = target.checked
-			await window.ipcRenderer.invoke('settings:set', settings)
-			window.ipcRenderer.send('settings:updated')
+			await saveSettingsSafe(settings)
 		})
 
 	document
@@ -148,8 +234,7 @@ async function renderPanel(): Promise<void> {
 		?.addEventListener('change', async e => {
 			const target = e.target as HTMLInputElement
 			settings.startMinimized = target.checked
-			await window.ipcRenderer.invoke('settings:set', settings)
-			window.ipcRenderer.send('settings:updated')
+			await saveSettingsSafe(settings)
 		})
 
 	document
@@ -157,8 +242,7 @@ async function renderPanel(): Promise<void> {
 		?.addEventListener('change', async e => {
 			const target = e.target as HTMLInputElement
 			settings.minimizeToTray = target.checked
-			await window.ipcRenderer.invoke('settings:set', settings)
-			window.ipcRenderer.send('settings:updated')
+			await saveSettingsSafe(settings)
 		})
 
 	document
@@ -166,8 +250,15 @@ async function renderPanel(): Promise<void> {
 		?.addEventListener('change', async e => {
 			const target = e.target as HTMLInputElement
 			settings.showNavControls = target.checked
-			await window.ipcRenderer.invoke('settings:set', settings)
-			window.ipcRenderer.send('settings:updated')
+			await saveSettingsSafe(settings)
+		})
+
+	document
+		.getElementById('settings-show-address-bar')
+		?.addEventListener('change', async e => {
+			const target = e.target as HTMLInputElement
+			settings.showAddressBar = target.checked
+			await saveSettingsSafe(settings)
 		})
 
 	document
@@ -187,10 +278,13 @@ async function renderPanel(): Promise<void> {
 					startMinimized: false,
 					minimizeToTray: false,
 					showNavControls: true,
+					showAddressBar: false,
 					lastActiveUrl: '',
+					alwaysOnTop: false,
+					searchEngine: {provider: 'google' as const},
+					paletteShortcut: 'CmdOrCtrl+Shift+P',
 				}
-				await window.ipcRenderer.invoke('settings:set', defaultSettings)
-				window.ipcRenderer.send('settings:updated')
+				await saveSettingsSafe(defaultSettings)
 				renderPanel()
 			}
 		})
@@ -226,9 +320,20 @@ async function renderUrlList(
 			entry.icon = iconInput.value || undefined
 			const settings = await window.ipcRenderer.invoke('settings:get')
 			settings.urls = urls
-			await window.ipcRenderer.invoke('settings:set', settings)
-			window.ipcRenderer.send('settings:updated')
+			await saveSettingsSafe(settings)
 		}
+
+		const debouncedUpdate = debounce(updateEntry, 300)
+
+		urlInput.addEventListener('input', () => {
+			const value = urlInput.value.trim()
+			if (value && !/^https?:\/\//i.test(value)) {
+				urlInput.classList.add('settings-input--error')
+			} else {
+				urlInput.classList.remove('settings-input--error')
+			}
+			debouncedUpdate()
+		})
 
 		urlInput.addEventListener('blur', async () => {
 			const validated = await window.ipcRenderer.invoke(
@@ -237,33 +342,25 @@ async function renderUrlList(
 			)
 			if (validated !== urlInput.value) {
 				urlInput.value = validated
+				urlInput.classList.remove('settings-input--error')
 				entry.url = validated
 				const settings = await window.ipcRenderer.invoke('settings:get')
 				settings.urls = urls
-				await window.ipcRenderer.invoke('settings:set', settings)
-				window.ipcRenderer.send('settings:updated')
+				await saveSettingsSafe(settings)
 			}
 		})
-		iconInput.addEventListener('input', updateEntry)
-		nameInput.addEventListener('input', updateEntry)
-		urlInput.addEventListener('input', updateEntry)
+
+		iconInput.addEventListener('input', debouncedUpdate)
+		nameInput.addEventListener('input', debouncedUpdate)
+
 		deleteBtn.addEventListener('click', async () => {
 			urls.splice(index, 1)
 			const settings = await window.ipcRenderer.invoke('settings:get')
 			settings.urls = urls
-			await window.ipcRenderer.invoke('settings:set', settings)
-			window.ipcRenderer.send('settings:updated')
+			await saveSettingsSafe(settings)
 			renderUrlList(urls)
 		})
 
 		container.appendChild(row)
 	})
-}
-
-function escapeHtml(str: string): string {
-	return str
-		.replace(/&/g, '&amp;')
-		.replace(/</g, '&lt;')
-		.replace(/>/g, '&gt;')
-		.replace(/"/g, '&quot;')
 }

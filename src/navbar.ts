@@ -1,3 +1,19 @@
+import {escapeHtml} from './utils.ts'
+
+type BeforeInputPayload = {
+	type: string
+	key: string
+	code: string
+	shift: boolean
+	control: boolean
+	alt: boolean
+	meta: boolean
+}
+
+interface BeforeInputEvent extends Event {
+	input: BeforeInputPayload
+}
+
 function getFaviconUrl(pageUrl: string): string {
 	try {
 		const url = new URL(pageUrl)
@@ -30,8 +46,10 @@ function renderNavbar(
 	settings: {
 		urls: Array<{name: string; url: string; icon?: string}>
 		hotkey: string
+		paletteShortcut: string
 		navPosition: 'top' | 'left'
 		showNavControls: boolean
+		showAddressBar: boolean
 		lastActiveUrl: string
 	},
 ): void {
@@ -70,43 +88,96 @@ function renderNavbar(
 `
 		: ''
 
+	const addressBarHtml = settings.showAddressBar
+		? `<div id="address-bar-wrapper"><input type="url" id="address-bar" class="address-bar" placeholder="https://example.com" /></div>`
+		: ''
+
+	const initialUrl =
+		settings.lastActiveUrl || settings.urls[0]?.url || 'https://github.com'
+
 	app.innerHTML = `
-		<nav id="navbar" data-position="${settings.navPosition}">
-			${urlsHtml}
-			${navControlsHtml}
-			<button id="nav-settings" type="button" class="nav-btn nav-settings-btn" title="Settings">⚙</button>
-		</nav>
-		<main id="content">
-			<webview
-				id="content-view"
-				src="${settings.lastActiveUrl || settings.urls[0]?.url || 'https://github.com'}"
-				allowpopups
-			></webview>
-		</main>
+		${addressBarHtml}
+		<div id="body-row">
+			<nav id="navbar" data-position="${settings.navPosition}">
+				${urlsHtml}
+				${navControlsHtml}
+				<button id="nav-settings" type="button" class="nav-btn nav-settings-btn" title="Settings">⚙</button>
+			</nav>
+			<main id="content">
+				<div id="webview-error" class="webview-error" hidden>
+					<div class="webview-error-content">
+						<p class="webview-error-title">Failed to load page</p>
+						<p id="webview-error-url" class="webview-error-url"></p>
+						<button id="webview-error-retry" type="button" class="webview-error-btn">Retry</button>
+					</div>
+				</div>
+				<webview
+					id="content-view"
+					src="${initialUrl}"
+					allowpopups
+				></webview>
+			</main>
+		</div>
 	`
 
 	document.getElementById('nav-settings')?.addEventListener('click', () => {
-		;(window as any).toggleSettingsPanel?.()
+		window.toggleSettingsPanel?.()
 	})
 
-	const webview = document.getElementById('content-view') as HTMLElement | null
+	const webview = document.getElementById(
+		'content-view',
+	) as WebviewElement | null
+	const errorOverlay = document.getElementById('webview-error')
+	const errorUrl = document.getElementById('webview-error-url')
+	const addressBar = document.getElementById(
+		'address-bar',
+	) as HTMLInputElement | null
+
 	if (!webview) return
 
 	webview.addEventListener('did-fail-load', _e => {
-		console.error('Webview failed to load:', (webview as any).getURL())
+		const url = webview.getURL()
+		console.error('Webview failed to load:', url)
+		if (errorOverlay) {
+			errorOverlay.removeAttribute('hidden')
+			if (errorUrl) errorUrl.textContent = url || ''
+		}
 	})
 
 	webview.addEventListener('did-finish-load', () => {
-		const url = (webview as any).getURL()
+		const url = webview.getURL()
 		console.log('Webview finished loading:', url)
+		if (errorOverlay) errorOverlay.setAttribute('hidden', '')
+		if (addressBar) addressBar.value = url
 		window.ipcRenderer.send('webview:url-changed', url)
 	})
+
+	document
+		.getElementById('webview-error-retry')
+		?.addEventListener('click', () => {
+			const url = webview.getURL() || webview.getAttribute('src') || ''
+			navigate(url)
+		})
 
 	const navigate = (url: string) => {
 		webview.setAttribute('src', url)
 	}
 
 	currentNavigateUrl = navigate
+
+	if (addressBar) {
+		addressBar.addEventListener('keydown', e => {
+			if (e.key === 'Enter') {
+				e.preventDefault()
+				let url = addressBar.value.trim()
+				if (url && !/^https?:\/\//i.test(url)) {
+					url = `https://${url}`
+					addressBar.value = url
+				}
+				navigate(url)
+			}
+		})
+	}
 
 	settings.urls.forEach(
 		(entry: {name: string; url: string; icon?: string}, i: number) => {
@@ -118,49 +189,54 @@ function renderNavbar(
 
 	if (settings.showNavControls) {
 		document.getElementById('nav-back')?.addEventListener('click', () => {
-			;(webview as any).goBack?.()
+			webview.goBack?.()
 		})
 		document.getElementById('nav-forward')?.addEventListener('click', () => {
-			;(webview as any).goForward?.()
+			webview.goForward?.()
 		})
 		document.getElementById('nav-reload')?.addEventListener('click', () => {
-			;(webview as any).reload?.()
+			webview.reload?.()
 		})
 	}
 
-	document.addEventListener('keydown', (e: KeyboardEvent) => {
-		if (!webview) return
-		const mod = e.ctrlKey || e.metaKey
+	webview.addEventListener('before-input-event', ((event: BeforeInputEvent) => {
+		const {key, type, control, meta, alt} = event.input
+		if (type !== 'keyDown') return
+		const mod = control || meta
 
-		if (mod && e.key === 'r') {
-			e.preventDefault()
-			;(webview as any).reload?.()
+		if (mod && key.toLowerCase() === 'r') {
+			webview.reload()
 		}
 
-		if (e.altKey && e.key === 'ArrowLeft') {
-			e.preventDefault()
-			;(webview as any).goBack?.()
+		if (mod && key.toLowerCase() === 'l') {
+			const bar = document.getElementById(
+				'address-bar',
+			) as HTMLInputElement | null
+			bar?.focus()
+			bar?.select()
 		}
 
-		if (e.altKey && e.key === 'ArrowRight') {
-			e.preventDefault()
-			;(webview as any).goForward?.()
+		if (mod && key === 'ArrowLeft') {
+			webview.goBack()
 		}
 
-		if (mod && e.key >= '1' && e.key <= '9') {
-			const index = parseInt(e.key) - 1
+		if (mod && key === 'ArrowRight') {
+			webview.goForward()
+		}
+
+		if (alt && key === 'ArrowLeft') {
+			webview.goBack()
+		}
+
+		if (alt && key === 'ArrowRight') {
+			webview.goForward()
+		}
+
+		if (mod && key >= '1' && key <= '9') {
+			const index = parseInt(key) - 1
 			if (index < settings.urls.length) {
-				e.preventDefault()
 				navigate(settings.urls[index].url)
 			}
 		}
-	})
-}
-
-function escapeHtml(str: string): string {
-	return str
-		.replace(/&/g, '&amp;')
-		.replace(/</g, '&lt;')
-		.replace(/>/g, '&gt;')
-		.replace(/"/g, '&quot;')
+	}) as EventListener)
 }

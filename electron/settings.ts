@@ -9,6 +9,13 @@ export interface WindowBounds {
 	y: number
 }
 
+export type SearchProvider = 'google' | 'bing' | 'duckduckgo' | 'custom'
+
+export interface SearchEngine {
+	provider: SearchProvider
+	customTemplate?: string
+}
+
 export interface NavUrl {
 	name: string
 	url: string
@@ -25,8 +32,26 @@ export interface Settings {
 	startMinimized: boolean
 	minimizeToTray: boolean
 	showNavControls: boolean
+	showAddressBar: boolean
 	lastActiveUrl: string
 	alwaysOnTop: boolean
+	searchEngine: SearchEngine
+	paletteShortcut: string
+}
+
+const SEARCH_ENGINE_DEFAULTS: Record<SearchProvider, string> = {
+	google: 'https://www.google.com/search?q=QUERY',
+	bing: 'https://www.bing.com/search?q=QUERY',
+	duckduckgo: 'https://duckduckgo.com/?q=QUERY',
+	custom: '',
+}
+
+export function buildSearchUrl(engine: SearchEngine, query: string): string {
+	const template =
+		engine.provider === 'custom'
+			? engine.customTemplate || SEARCH_ENGINE_DEFAULTS.google
+			: SEARCH_ENGINE_DEFAULTS[engine.provider]
+	return template.split('QUERY').join(encodeURIComponent(query))
 }
 
 const DEFAULT_SETTINGS: Settings = {
@@ -42,8 +67,11 @@ const DEFAULT_SETTINGS: Settings = {
 	startMinimized: false,
 	minimizeToTray: false,
 	showNavControls: true,
+	showAddressBar: false,
 	lastActiveUrl: '',
 	alwaysOnTop: false,
+	searchEngine: {provider: 'google'},
+	paletteShortcut: 'CmdOrCtrl+Shift+P',
 }
 
 function getSettingsPath(): string {
@@ -71,23 +99,15 @@ export function getSettings(): Settings {
 			minimizeToTray: parsed.minimizeToTray ?? DEFAULT_SETTINGS.minimizeToTray,
 			showNavControls:
 				parsed.showNavControls ?? DEFAULT_SETTINGS.showNavControls,
+			showAddressBar: parsed.showAddressBar ?? DEFAULT_SETTINGS.showAddressBar,
 			lastActiveUrl: parsed.lastActiveUrl ?? DEFAULT_SETTINGS.lastActiveUrl,
 			alwaysOnTop: parsed.alwaysOnTop ?? DEFAULT_SETTINGS.alwaysOnTop,
+			searchEngine: parsed.searchEngine ?? DEFAULT_SETTINGS.searchEngine,
+			paletteShortcut:
+				parsed.paletteShortcut ?? DEFAULT_SETTINGS.paletteShortcut,
 		}
 	} catch {
 		return DEFAULT_SETTINGS
-	}
-}
-
-export function backupSettings(): void {
-	const settingsPath = getSettingsPath()
-	const backupPath = settingsPath + '.bak'
-	try {
-		if (fs.existsSync(settingsPath)) {
-			fs.copyFileSync(settingsPath, backupPath)
-		}
-	} catch {
-		// Backup failure is non-fatal
 	}
 }
 
@@ -100,9 +120,18 @@ export function validateUrl(url: string): string {
 }
 
 export function saveSettings(settings: Settings): void {
-	backupSettings()
 	const settingsPath = getSettingsPath()
-	fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2), 'utf-8')
+	const tmpPath = settingsPath + '.tmp'
+	const bakPath = settingsPath + '.bak'
+	try {
+		if (fs.existsSync(settingsPath)) {
+			fs.copyFileSync(settingsPath, bakPath)
+		}
+	} catch {
+		/* non-fatal */
+	}
+	fs.writeFileSync(tmpPath, JSON.stringify(settings, null, 2), 'utf-8')
+	fs.renameSync(tmpPath, settingsPath)
 }
 
 export function getDefaultSettings(): Settings {
