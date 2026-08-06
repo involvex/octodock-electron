@@ -34,6 +34,15 @@ export const initSettingsPanel = () => {
 	panelElement.classList.add('settings-panel')
 	app.appendChild(panelElement)
 
+	const backdrop = document.createElement('div')
+	backdrop.id = 'settings-panel-backdrop'
+	backdrop.classList.add('settings-panel__backdrop')
+	app.appendChild(backdrop)
+
+	backdrop.addEventListener('click', () => {
+		togglePanel()
+	})
+
 	window.toggleSettingsPanel = togglePanel
 	window.ipcRenderer.on('settings:toggle', togglePanel)
 }
@@ -43,6 +52,9 @@ function togglePanel(): void {
 	console.log('Settings panel toggle:', panelVisible)
 	if (!panelElement) return
 	panelElement.classList.toggle('settings-panel--visible', panelVisible)
+	document
+		.getElementById('settings-panel-backdrop')
+		?.classList.toggle('settings-panel__backdrop--visible', panelVisible)
 	if (panelVisible) {
 		renderPanel()
 	}
@@ -296,23 +308,93 @@ async function renderUrlList(
 	const container = document.getElementById('settings-urls')
 	if (!container) return
 
+	let draggedIndex = -1
+
 	container.innerHTML = ''
+	container.addEventListener('dragover', (e: DragEvent) => {
+		e.preventDefault()
+		if (draggedIndex === -1) return
+		const rows = [...container.querySelectorAll('.settings-url-row')]
+		rows.forEach(r => r.classList.remove('settings-url-row--drop-target'))
+		const target = (e.target as HTMLElement).closest(
+			'.settings-url-row',
+		) as HTMLElement | null
+		if (!target) return
+		const targetIndex = Number(target.dataset.index)
+		if (targetIndex === draggedIndex) return
+		target.classList.add('settings-url-row--drop-target')
+	})
+
+	container.addEventListener('dragend', () => {
+		draggedIndex = -1
+		container.querySelectorAll('.settings-url-row').forEach(r => {
+			r.classList.remove(
+				'settings-url-row--dragging',
+				'settings-url-row--drop-target',
+			)
+		})
+	})
+
 	urls.forEach((entry, index) => {
 		const row = document.createElement('div')
 		row.classList.add('settings-url-row')
+		row.draggable = true
+		row.dataset.index = String(index)
 		row.innerHTML = `
+			<button type="button" class="settings-url-drag" aria-label="Drag to reorder" title="Drag to reorder">≡</button>
 			<input type="text" class="settings-url-icon" value="${escapeHtml(entry.icon || '')}" placeholder="Icon URL (optional)" style="max-width: 120px;" />
 			<input type="text" class="settings-url-name" value="${escapeHtml(entry.name)}" placeholder="Name" />
 			<input type="text" class="settings-url-value" value="${escapeHtml(entry.url)}" placeholder="https://example.com" />
 			<button type="button" class="settings-url-delete">&times;</button>
 		`
 
+		const dragHandle =
+			row.querySelector<HTMLButtonElement>('.settings-url-drag')!
 		const iconInput = row.querySelector<HTMLInputElement>('.settings-url-icon')!
 		const nameInput = row.querySelector<HTMLInputElement>('.settings-url-name')!
 		const urlInput = row.querySelector<HTMLInputElement>('.settings-url-value')!
 		const deleteBtn = row.querySelector<HTMLButtonElement>(
 			'.settings-url-delete',
 		)!
+
+		dragHandle.addEventListener('mousedown', () => {
+			row.draggable = true
+		})
+		dragHandle.addEventListener('mouseup', () => {
+			row.draggable = false
+		})
+
+		row.addEventListener('dragstart', e => {
+			draggedIndex = index
+			row.classList.add('settings-url-row--dragging')
+			e.dataTransfer?.setData('text/plain', String(index))
+			e.dataTransfer!.effectAllowed = 'move'
+		})
+
+		row.addEventListener('dragend', () => {
+			draggedIndex = -1
+			container.querySelectorAll('.settings-url-row').forEach(r => {
+				r.classList.remove(
+					'settings-url-row--dragging',
+					'settings-url-row--drop-target',
+				)
+			})
+		})
+
+		row.addEventListener('drop', e => {
+			e.preventDefault()
+			if (draggedIndex === -1 || draggedIndex === index) return
+			const resolve = async () => {
+				const [item] = urls.splice(draggedIndex, 1)
+				urls.splice(index, 0, item)
+				const settings = await window.ipcRenderer.invoke('settings:get')
+				settings.urls = urls
+				await saveSettingsSafe(settings)
+				draggedIndex = -1
+				renderUrlList(urls)
+			}
+			void resolve()
+		})
 
 		const updateEntry = async () => {
 			entry.name = nameInput.value

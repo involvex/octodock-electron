@@ -6,9 +6,10 @@
 	"type": "module",
 	"main": "dist-electron/main.js",
 	"scripts": {
-		"prebuild": "bun run format",
+		"prebuild": "bun run check",
 		"build": "tsc && vite build && electron-builder",
-		"dev": "tsc && vite build && vite",
+		"check": "bun run lint:fix && bun run format && bun run typecheck",
+		"dev": "vite",
 		"format": "prettier . --write",
 		"lint": "eslint .",
 		"lint:fix": "eslint . --fix",
