@@ -239,6 +239,19 @@ release/
 
 ---
 
+## Further Documentation
+
+For comprehensive developer documentation, see the [`docs/`](docs/) directory:
+
+- **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** — Deep-dive into the Electron multi-process model, data flow diagrams, and component responsibilities.
+- **[docs/IPC.md](docs/IPC.md)** — Complete reference of all IPC channels (direction, payload types, usage examples).
+- **[docs/SETTINGS.md](docs/SETTINGS.md)** — Full settings schema with field descriptions, defaults, and file locations.
+- **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)** — Practical development setup, common workflows, debugging, and troubleshooting.
+- **[CONTRIBUTING.md](../CONTRIBUTING.md)** — Contributor guidelines, coding standards, and PR process.
+- **[README.md](../README.md)** — User-facing overview, installation, and usage guide.
+
+---
+
 ## Environment Variables
 
 | Variable              | Description                                           |
