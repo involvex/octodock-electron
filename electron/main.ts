@@ -3,12 +3,14 @@ import {
 	saveSettings,
 	validateUrl,
 	buildSearchUrl,
+	sanitizeSettings,
 	type Settings,
 } from './settings.ts'
 import type {BrowserWindow, Tray, Event} from 'electron'
 import {createRequire} from 'node:module'
 import {fileURLToPath} from 'node:url'
 import path from 'node:path'
+import fs from 'node:fs'
 
 const require = createRequire(import.meta.url)
 const {
@@ -19,6 +21,7 @@ const {
 	nativeImage,
 	globalShortcut,
 	ipcMain,
+	dialog,
 } = require('electron') as typeof import('electron')
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -108,6 +111,7 @@ function createWindow() {
 	})
 	win.setBounds(settings.windowBounds)
 	win.setAlwaysOnTop(settings.alwaysOnTop)
+	win.setOpacity(settings.opacity)
 
 	if (!settings.startMinimized) {
 		win.show()
@@ -298,6 +302,125 @@ app.whenReady().then(() => {
 		saveSettings({...currentSettings, alwaysOnTop: newValue})
 		buildTrayMenu()
 	})
+
+	ipcMain.on('settings:set-opacity', (_event, value: number) => {
+		win?.setOpacity(value)
+	})
+
+	ipcMain.handle('settings:export', async () => {
+		const result = await dialog.showSaveDialog(win!, {
+			title: 'Export Settings',
+			defaultPath: 'octodock-settings.json',
+			filters: [{name: 'JSON', extensions: ['json']}],
+		})
+		if (result.canceled || !result.filePath) return false
+		try {
+			const settings = getSettings()
+			fs.writeFileSync(
+				result.filePath,
+				JSON.stringify(settings, null, 2),
+				'utf-8',
+			)
+			return true
+		} catch {
+			return false
+		}
+	})
+
+	ipcMain.handle('settings:open-file', async (_event, options) => {
+		const result = await dialog.showOpenDialog(
+			win!,
+			options as Electron.OpenDialogOptions,
+		)
+		if (result.canceled || !result.filePaths.length) return null
+		return result.filePaths[0]
+	})
+
+	ipcMain.handle('settings:import', async () => {
+		const result = await dialog.showOpenDialog(win!, {
+			title: 'Import Settings',
+			filters: [{name: 'JSON', extensions: ['json']}],
+			properties: ['openFile'],
+		})
+		if (result.canceled || !result.filePaths.length) return false
+		try {
+			const raw = fs.readFileSync(result.filePaths[0], 'utf-8')
+			const imported = JSON.parse(raw)
+			const sanitized = sanitizeSettings(imported)
+			saveSettings(sanitized)
+			registerHotkey(sanitized.hotkey)
+			registerPaletteShortcut(sanitized.paletteShortcut)
+			updateLaunchAtLogin(sanitized.launchAtLogin)
+			win?.setAlwaysOnTop(sanitized.alwaysOnTop)
+			win?.setOpacity(sanitized.opacity)
+			buildTrayMenu()
+			win?.webContents.send('settings:updated')
+			return true
+		} catch {
+			return false
+		}
+	})
+
+	ipcMain.on('settings:set-tray-icon', (_event, iconPath: string) => {
+		if (!tray) return
+		if (iconPath && fs.existsSync(iconPath)) {
+			const icon = nativeImage.createFromPath(iconPath)
+			tray.setImage(icon)
+		} else {
+			const defaultIcon = nativeImage.createFromPath(
+				path.join(process.env.VITE_PUBLIC, 'icon.ico'),
+			)
+			tray.setImage(defaultIcon)
+		}
+	})
+
+	ipcMain.on('settings:set-csp', (_event, cspHeader: string) => {
+		if (!win || !cspHeader.trim()) return
+		win.webContents.session.webRequest.onHeadersReceived(
+			{urls: ['*://*/*']},
+			(details, callback) => {
+				if (details.responseHeaders) {
+					details.responseHeaders['Content-Security-Policy'] = [cspHeader]
+				}
+				callback({responseHeaders: details.responseHeaders})
+			},
+		)
+	})
+})
+
+ipcMain.handle('settings:open-file', async (_event, options) => {
+	const result = await dialog.showOpenDialog(
+		win!,
+		options as Electron.OpenDialogOptions,
+	)
+	if (result.canceled || !result.filePaths.length) return null
+	return result.filePaths[0]
+})
+
+ipcMain.on('settings:set-tray-icon', (_event, iconPath: string) => {
+	if (!tray) return
+	if (iconPath && fs.existsSync(iconPath)) {
+		const icon = nativeImage.createFromPath(iconPath)
+		tray.setImage(icon)
+	} else {
+		const defaultIcon = nativeImage.createFromPath(
+			path.join(process.env.VITE_PUBLIC, 'icon.ico'),
+		)
+		tray.setImage(defaultIcon)
+	}
+})
+
+ipcMain.on('settings:set-csp', (_event, cspHeader: string) => {
+	if (!win || !cspHeader.trim()) return
+	win.webContents.session.webRequest.onHeadersReceived(
+		{urls: ['*://*/*']},
+		(details, callback) => {
+			if (details.responseHeaders) {
+				details.responseHeaders['Content-Security-Policy'] = [cspHeader]
+			}
+			callback({responseHeaders: details.responseHeaders})
+		},
+	)
 })
 
 app.on('will-quit', () => {

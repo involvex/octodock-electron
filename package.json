@@ -8,12 +8,14 @@
 	"scripts": {
 		"prebuild": "bun run check",
 		"build": "tsc && vite build && electron-builder",
+		"bump-version": "node scripts/bump-version.js",
 		"check": "bun run lint:fix && bun run format && bun run typecheck",
 		"dev": "vite",
 		"format": "prettier . --write",
 		"lint": "eslint .",
 		"lint:fix": "eslint . --fix",
 		"preview": "vite preview",
+		"test": "bun test",
 		"typecheck": "tsc --noEmit"
 	},
 	"prettier": "@involvex/prettier-config",

@@ -51,16 +51,21 @@ function renderNavbar(
 		showNavControls: boolean
 		showAddressBar: boolean
 		lastActiveUrl: string
+		zoomLevels: Record<string, number>
+		buttonSize: 'sm' | 'md' | 'lg'
+		sidebarMode: 'compact' | 'expanded'
+		scrollPositions: Record<string, number>
 	},
 ): void {
 	const urlsHtml = settings.urls
 		.map((entry: {name: string; url: string; icon?: string}, i: number) => {
 			const hasName = entry.name.trim().length > 0
 			const faviconUrl = entry.icon || getFaviconUrl(entry.url)
+			const dataUrl = `data-url="${escapeHtml(entry.url)}"`
 
 			if (!hasName && faviconUrl) {
 				return `
-						<button id="nav-url-${i}" type="button" class="nav-btn nav-btn--icon-only" title="${escapeHtml(entry.url)}">
+						<button id="nav-url-${i}" type="button" class="nav-btn nav-btn--icon-only" title="${escapeHtml(entry.url)}" ${dataUrl}>
 							<img src="${escapeHtml(faviconUrl)}" alt="" class="nav-icon" onerror="this.style.display='none'" />
 						</button>
 					`
@@ -68,13 +73,13 @@ function renderNavbar(
 			const label = hasName ? escapeHtml(entry.name) : escapeHtml(entry.url)
 			if (faviconUrl) {
 				return `
-						<button id="nav-url-${i}" type="button" class="nav-btn">
+						<button id="nav-url-${i}" type="button" class="nav-btn" ${dataUrl}>
 							<img src="${escapeHtml(faviconUrl)}" alt="" class="nav-icon" onerror="this.style.display='none'" />
 							<span class="nav-label">${label}</span>
 						</button>
 					`
 			}
-			return `<button id="nav-url-${i}" type="button" class="nav-btn">${label}</button>`
+			return `<button id="nav-url-${i}" type="button" class="nav-btn" ${dataUrl}>${label}</button>`
 		})
 		.join('')
 
@@ -98,7 +103,7 @@ function renderNavbar(
 	app.innerHTML = `
 		${addressBarHtml}
 		<div id="body-row">
-			<nav id="navbar" data-position="${settings.navPosition}">
+			<nav id="navbar" data-position="${settings.navPosition}" data-button-size="${settings.buttonSize}" data-sidebar-mode="${settings.sidebarMode}">
 				${urlsHtml}
 				${navControlsHtml}
 				<button id="nav-settings" type="button" class="nav-btn nav-settings-btn" title="Settings">⚙</button>
@@ -150,7 +155,67 @@ function renderNavbar(
 		if (errorOverlay) errorOverlay.setAttribute('hidden', '')
 		if (addressBar) addressBar.value = url
 		window.ipcRenderer.send('webview:url-changed', url)
+
+		restoreScrollPosition(url)
+
+		const title = webview.getTitle()
+		if (title) {
+			const entry = settings.urls.find(u => u.url === url)
+			if (entry && !entry.name) {
+				const btn = document.querySelector<HTMLElement>(
+					`[data-url="${CSS.escape(url)}"]`,
+				)
+				if (btn) {
+					const label = btn.querySelector('.nav-label')
+					if (label) label.textContent = title
+				}
+			}
+
+			updateNotificationBadge(url, title)
+		}
+
+		const zoom = webview.getZoomLevel()
+		if (zoom !== 0 && settings.zoomLevels[url] !== zoom) {
+			settings.zoomLevels[url] = zoom
+			window.ipcRenderer.invoke('settings:get').then(s => {
+				s.zoomLevels = settings.zoomLevels
+				window.ipcRenderer.invoke('settings:set', s)
+			})
+		}
+
+		injectCustomCss()
 	})
+
+	webview.addEventListener(
+		'will-navigate',
+		async (e: Event & {url: string}) => {
+			const s = (await window.ipcRenderer.invoke('settings:get')) as {
+				navigateAllowlist: boolean
+				urls: Array<{url: string}>
+			}
+			if (!s.navigateAllowlist) return
+			const allowed = s.urls.some((u: {url: string}) => e.url.startsWith(u.url))
+			if (!allowed) {
+				e.preventDefault()
+				console.warn('Blocked navigation to non-bookmarked URL:', e.url)
+			}
+		},
+	)
+
+	const injectCustomCss = async () => {
+		const s = await window.ipcRenderer.invoke('settings:get')
+		if (s.customCss && s.customCss.trim()) {
+			const css = s.customCss.replace(/</g, '&lt;').replace(/>/g, '&gt;')
+			await webview.executeJavaScript(`
+				(() => {
+					const style = document.createElement('style');
+					style.id = 'octodock-custom-css';
+					style.textContent = ${JSON.stringify(css)};
+					document.head.appendChild(style);
+				})()
+			`)
+		}
+	}
 
 	document
 		.getElementById('webview-error-retry')
@@ -159,8 +224,56 @@ function renderNavbar(
 			navigate(url)
 		})
 
+	function updateNotificationBadge(url: string, title: string): void {
+		const badgeMatch = title.match(/^\((\d+)\)/) ?? title.match(/^\[(\d+)\]/)
+		const count = badgeMatch ? parseInt(badgeMatch[1]) : 0
+
+		const btn = document.querySelector<HTMLElement>(
+			`[data-url="${CSS.escape(url)}"]`,
+		)
+		if (!btn) return
+
+		let badge = btn.querySelector<HTMLElement>('.nav-badge')
+		if (count > 0) {
+			if (!badge) {
+				badge = document.createElement('span')
+				badge.className = 'nav-badge'
+				btn.appendChild(badge)
+			}
+			badge.textContent = count > 99 ? '99+' : String(count)
+		} else if (badge) {
+			badge.remove()
+		}
+	}
+
 	const navigate = (url: string) => {
+		const prevUrl = webview.getURL()
+		if (prevUrl && prevUrl !== url) {
+			const currentZoom = webview.getZoomLevel()
+			if (currentZoom !== 0) {
+				settings.zoomLevels[prevUrl] = currentZoom
+			}
+			webview
+				.executeJavaScript('window.scrollY')
+				.then(y => {
+					if ((y as number) > 0) {
+						settings.scrollPositions[prevUrl] = y as number
+					}
+				})
+				.catch(() => {})
+		}
 		webview.setAttribute('src', url)
+		const savedZoom = settings.zoomLevels[url]
+		if (savedZoom) {
+			webview.setZoomLevel(savedZoom)
+		}
+	}
+
+	async function restoreScrollPosition(url: string): Promise<void> {
+		const savedY = settings.scrollPositions[url]
+		if (savedY && webview) {
+			await webview.executeJavaScript(`window.scrollTo(0, ${savedY})`)
+		}
 	}
 
 	currentNavigateUrl = navigate

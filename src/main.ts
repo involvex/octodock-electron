@@ -1,15 +1,19 @@
 import {initCommandPalette} from './command-palette.ts'
 import {initSettingsPanel} from './settings-panel.ts'
+import {initTabs, setActiveTabUrl} from './tabs.ts'
 import {initNavbar} from './navbar.ts'
 import './style.css'
 
 await initNavbar()
+
+const settings = await window.ipcRenderer.invoke('settings:get')
+const appEl = document.querySelector<HTMLDivElement>('#app')!
+initTabs(appEl, settings.urls || [])
+
 initSettingsPanel()
+
 await initCommandPalette((url: string) => {
-	const webview = document.getElementById(
-		'content-view',
-	) as WebviewElement | null
-	webview?.setAttribute?.('src', url)
+	setActiveTabUrl(url)
 })
 
 window.ipcRenderer.on('main-process-message', (_event, message) => {

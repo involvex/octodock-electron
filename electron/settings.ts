@@ -1,19 +1,17 @@
+import {buildSearchUrl, validateUrl} from './settings-utils.ts'
+import type {SearchEngine} from './settings-utils.ts'
 import path from 'node:path'
 import {app} from 'electron'
 import fs from 'node:fs'
+
+export type {SearchEngine, SearchProvider} from './settings-utils.ts'
+export {buildSearchUrl, validateUrl}
 
 export interface WindowBounds {
 	width: number
 	height: number
 	x: number
 	y: number
-}
-
-export type SearchProvider = 'google' | 'bing' | 'duckduckgo' | 'custom'
-
-export interface SearchEngine {
-	provider: SearchProvider
-	customTemplate?: string
 }
 
 export interface NavUrl {
@@ -37,21 +35,16 @@ export interface Settings {
 	alwaysOnTop: boolean
 	searchEngine: SearchEngine
 	paletteShortcut: string
-}
-
-const SEARCH_ENGINE_DEFAULTS: Record<SearchProvider, string> = {
-	google: 'https://www.google.com/search?q=QUERY',
-	bing: 'https://www.bing.com/search?q=QUERY',
-	duckduckgo: 'https://duckduckgo.com/?q=QUERY',
-	custom: '',
-}
-
-export function buildSearchUrl(engine: SearchEngine, query: string): string {
-	const template =
-		engine.provider === 'custom'
-			? engine.customTemplate || SEARCH_ENGINE_DEFAULTS.google
-			: SEARCH_ENGINE_DEFAULTS[engine.provider]
-	return template.split('QUERY').join(encodeURIComponent(query))
+	theme: 'light' | 'dark' | 'system'
+	opacity: number
+	zoomLevels: Record<string, number>
+	buttonSize: 'sm' | 'md' | 'lg'
+	sidebarMode: 'compact' | 'expanded'
+	scrollPositions: Record<string, number>
+	customCss: string
+	navigateAllowlist: boolean
+	cspHeader: string
+	customTrayIcon: string
 }
 
 const DEFAULT_SETTINGS: Settings = {
@@ -72,6 +65,16 @@ const DEFAULT_SETTINGS: Settings = {
 	alwaysOnTop: false,
 	searchEngine: {provider: 'google'},
 	paletteShortcut: 'CmdOrCtrl+Shift+P',
+	theme: 'system',
+	opacity: 1,
+	zoomLevels: {},
+	buttonSize: 'md',
+	sidebarMode: 'compact',
+	scrollPositions: {},
+	customCss: '',
+	navigateAllowlist: false,
+	cspHeader: '',
+	customTrayIcon: '',
 }
 
 function getSettingsPath(): string {
@@ -105,18 +108,22 @@ export function getSettings(): Settings {
 			searchEngine: parsed.searchEngine ?? DEFAULT_SETTINGS.searchEngine,
 			paletteShortcut:
 				parsed.paletteShortcut ?? DEFAULT_SETTINGS.paletteShortcut,
+			theme: parsed.theme ?? DEFAULT_SETTINGS.theme,
+			opacity: parsed.opacity ?? DEFAULT_SETTINGS.opacity,
+			zoomLevels: parsed.zoomLevels ?? DEFAULT_SETTINGS.zoomLevels,
+			buttonSize: parsed.buttonSize ?? DEFAULT_SETTINGS.buttonSize,
+			sidebarMode: parsed.sidebarMode ?? DEFAULT_SETTINGS.sidebarMode,
+			scrollPositions:
+				parsed.scrollPositions ?? DEFAULT_SETTINGS.scrollPositions,
+			customCss: parsed.customCss ?? DEFAULT_SETTINGS.customCss,
+			navigateAllowlist:
+				parsed.navigateAllowlist ?? DEFAULT_SETTINGS.navigateAllowlist,
+			cspHeader: parsed.cspHeader ?? DEFAULT_SETTINGS.cspHeader,
+			customTrayIcon: parsed.customTrayIcon ?? DEFAULT_SETTINGS.customTrayIcon,
 		}
 	} catch {
 		return DEFAULT_SETTINGS
 	}
-}
-
-export function validateUrl(url: string): string {
-	let normalized = url.trim()
-	if (normalized && !normalized.match(/^https?:\/\//i)) {
-		normalized = `https://${normalized}`
-	}
-	return normalized
 }
 
 export function saveSettings(settings: Settings): void {
@@ -136,4 +143,38 @@ export function saveSettings(settings: Settings): void {
 
 export function getDefaultSettings(): Settings {
 	return DEFAULT_SETTINGS
+}
+
+export function sanitizeSettings(raw: unknown): Settings {
+	const parsed = (raw ?? {}) as Partial<Settings>
+	return {
+		windowBounds: {
+			...DEFAULT_SETTINGS.windowBounds,
+			...parsed.windowBounds,
+		},
+		urls: parsed.urls ?? DEFAULT_SETTINGS.urls,
+		hotkey: parsed.hotkey ?? DEFAULT_SETTINGS.hotkey,
+		showPagesInTray: parsed.showPagesInTray ?? DEFAULT_SETTINGS.showPagesInTray,
+		navPosition: parsed.navPosition ?? DEFAULT_SETTINGS.navPosition,
+		launchAtLogin: parsed.launchAtLogin ?? DEFAULT_SETTINGS.launchAtLogin,
+		startMinimized: parsed.startMinimized ?? DEFAULT_SETTINGS.startMinimized,
+		minimizeToTray: parsed.minimizeToTray ?? DEFAULT_SETTINGS.minimizeToTray,
+		showNavControls: parsed.showNavControls ?? DEFAULT_SETTINGS.showNavControls,
+		showAddressBar: parsed.showAddressBar ?? DEFAULT_SETTINGS.showAddressBar,
+		lastActiveUrl: parsed.lastActiveUrl ?? DEFAULT_SETTINGS.lastActiveUrl,
+		alwaysOnTop: parsed.alwaysOnTop ?? DEFAULT_SETTINGS.alwaysOnTop,
+		searchEngine: parsed.searchEngine ?? DEFAULT_SETTINGS.searchEngine,
+		paletteShortcut: parsed.paletteShortcut ?? DEFAULT_SETTINGS.paletteShortcut,
+		theme: parsed.theme ?? DEFAULT_SETTINGS.theme,
+		opacity: parsed.opacity ?? DEFAULT_SETTINGS.opacity,
+		zoomLevels: parsed.zoomLevels ?? DEFAULT_SETTINGS.zoomLevels,
+		buttonSize: parsed.buttonSize ?? DEFAULT_SETTINGS.buttonSize,
+		sidebarMode: parsed.sidebarMode ?? DEFAULT_SETTINGS.sidebarMode,
+		scrollPositions: parsed.scrollPositions ?? DEFAULT_SETTINGS.scrollPositions,
+		customCss: parsed.customCss ?? DEFAULT_SETTINGS.customCss,
+		navigateAllowlist:
+			parsed.navigateAllowlist ?? DEFAULT_SETTINGS.navigateAllowlist,
+		cspHeader: parsed.cspHeader ?? DEFAULT_SETTINGS.cspHeader,
+		customTrayIcon: parsed.customTrayIcon ?? DEFAULT_SETTINGS.customTrayIcon,
+	}
 }

@@ -25,9 +25,29 @@ async function saveSettingsSafe(settings: unknown): Promise<boolean> {
 	}
 }
 
+function applyTheme(theme: 'light' | 'dark' | 'system'): void {
+	const resolved =
+		theme === 'system'
+			? window.matchMedia('(prefers-color-scheme: dark)').matches
+				? 'dark'
+				: 'light'
+			: theme
+	document.documentElement.setAttribute('data-theme', resolved)
+}
+
 export const initSettingsPanel = () => {
 	const app = document.querySelector<HTMLDivElement>('#app')!
 	if (!app) return
+
+	window.ipcRenderer.invoke('settings:get').then(settings => {
+		applyTheme(settings.theme)
+	})
+
+	window.ipcRenderer.on('settings:updated', () => {
+		window.ipcRenderer.invoke('settings:get').then(settings => {
+			applyTheme(settings.theme)
+		})
+	})
 
 	panelElement = document.createElement('div')
 	panelElement.id = 'settings-panel'
@@ -113,6 +133,17 @@ async function renderPanel(): Promise<void> {
 				<input type="radio" id="settings-nav-left" name="navPosition" value="left" ${settings.navPosition === 'left' ? 'checked' : ''} />
 				Left sidebar
 			</label>
+			<div class="settings-sidebar-mode">
+				<label>
+					<input type="radio" id="settings-sidebar-compact" name="sidebarMode" value="compact" ${settings.sidebarMode === 'compact' ? 'checked' : ''} />
+					Compact sidebar
+				</label>
+				<label>
+					<input type="radio" id="settings-sidebar-expanded" name="sidebarMode" value="expanded" ${settings.sidebarMode === 'expanded' ? 'checked' : ''} />
+					Expanded sidebar
+				</label>
+			</div>
+			<p class="settings-hint">Compact mode shows icons only. Hover over the sidebar to expand temporarily.</p>
 		</div>
 		<div class="settings-panel__section">
 			<h3>Startup</h3>
@@ -140,10 +171,77 @@ async function renderPanel(): Promise<void> {
 				Show address bar
 			</label>
 		</div>
+		<div class="settings-panel__section">
+			<h3>Appearance</h3>
+			<label>
+				<input type="radio" id="settings-theme-system" name="theme" value="system" ${settings.theme === 'system' ? 'checked' : ''} />
+				System
+			</label>
+			<label>
+				<input type="radio" id="settings-theme-light" name="theme" value="light" ${settings.theme === 'light' ? 'checked' : ''} />
+				Light
+			</label>
+			<label>
+				<input type="radio" id="settings-theme-dark" name="theme" value="dark" ${settings.theme === 'dark' ? 'checked' : ''} />
+				Dark
+			</label>
+			<div class="settings-opacity-row">
+				<label for="settings-opacity">Window opacity</label>
+				<input type="range" id="settings-opacity" min="0.5" max="1" step="0.05" value="${settings.opacity}" />
+				<span class="settings-opacity-value">${Math.round(settings.opacity * 100)}%</span>
+			</div>
+			<div class="settings-button-size">
+				<label>
+					<input type="radio" id="settings-btn-sm" name="buttonSize" value="sm" ${settings.buttonSize === 'sm' ? 'checked' : ''} />
+					Small
+				</label>
+				<label>
+					<input type="radio" id="settings-btn-md" name="buttonSize" value="md" ${settings.buttonSize === 'md' ? 'checked' : ''} />
+					Medium
+				</label>
+				<label>
+					<input type="radio" id="settings-btn-lg" name="buttonSize" value="lg" ${settings.buttonSize === 'lg' ? 'checked' : ''} />
+					Large
+				</label>
+			</div>
+		</div>
+		<div class="settings-panel__section">
+			<h3>Tray Icon</h3>
+			<div class="settings-tray-icon-row">
+				<button id="settings-tray-icon" type="button" class="settings-backup-btn">Choose Icon</button>
+				<button id="settings-tray-icon-reset" type="button" class="settings-backup-btn">Reset</button>
+			</div>
+			<p class="settings-hint">Select a custom icon (.png, .ico) for the system tray. Leave empty for default.</p>
+		</div>
+		<div class="settings-panel__section">
+			<h3>Security</h3>
+			<label>
+				<input type="checkbox" id="settings-allowlist" ${settings.navigateAllowlist ? 'checked' : ''} />
+				Restrict navigation to bookmarked URLs
+			</label>
+			<div class="settings-csp-row">
+				<label for="settings-csp">Custom CSP Header</label>
+				<input type="text" id="settings-csp" value="${escapeHtml(settings.cspHeader)}" placeholder="default-src 'self'; script-src 'self'" />
+				<p class="settings-hint">Content Security Policy header for the webview</p>
+			</div>
+		</div>
+		<div class="settings-panel__section">
+			<h3>Custom CSS</h3>
+			<textarea id="settings-custom-css" class="settings-custom-css" placeholder="body { background: red; }">${escapeHtml(settings.customCss)}</textarea>
+			<p class="settings-hint">CSS injected into every loaded webview page</p>
+		</div>
 		<div class="settings-panel__section settings-panel__about">
 			<h3>About</h3>
 			<p class="settings-about-text">OctoDock v0.1.0</p>
 			<p class="settings-about-text">A desktop web dock for quick access to your favorite services.</p>
+		</div>
+		<div class="settings-panel__section">
+			<h3>Backup</h3>
+			<div class="settings-backup-row">
+				<button id="settings-export" type="button" class="settings-backup-btn">Export Settings</button>
+				<button id="settings-import" type="button" class="settings-backup-btn">Import Settings</button>
+			</div>
+			<p class="settings-hint">Export your current settings to a file or import from a previously exported file.</p>
 		</div>
 		<div class="settings-panel__section">
 			<button id="settings-reset" type="button" class="settings-reset-btn">Reset to Defaults</button>
@@ -273,6 +371,128 @@ async function renderPanel(): Promise<void> {
 			await saveSettingsSafe(settings)
 		})
 
+	document.querySelectorAll('input[name="theme"]').forEach(radio => {
+		radio.addEventListener('change', async e => {
+			const target = e.target as HTMLInputElement
+			settings.theme = target.value as 'light' | 'dark' | 'system'
+			await saveSettingsSafe(settings)
+			applyTheme(settings.theme)
+		})
+	})
+
+	const opacitySlider = document.getElementById(
+		'settings-opacity',
+	) as HTMLInputElement | null
+	const opacityValue = document.querySelector('.settings-opacity-value')
+	if (opacitySlider) {
+		opacitySlider.addEventListener('input', () => {
+			const value = parseFloat(opacitySlider.value)
+			if (opacityValue) opacityValue.textContent = `${Math.round(value * 100)}%`
+			window.ipcRenderer.send('settings:set-opacity', value)
+		})
+		opacitySlider.addEventListener('change', async e => {
+			const target = e.target as HTMLInputElement
+			settings.opacity = parseFloat(target.value)
+			await saveSettingsSafe(settings)
+		})
+	}
+
+	document.querySelectorAll('input[name="sidebarMode"]').forEach(radio => {
+		radio.addEventListener('change', async e => {
+			const target = e.target as HTMLInputElement
+			settings.sidebarMode = target.value as 'compact' | 'expanded'
+			await saveSettingsSafe(settings)
+		})
+	})
+
+	document.querySelectorAll('input[name="buttonSize"]').forEach(radio => {
+		radio.addEventListener('change', async e => {
+			const target = e.target as HTMLInputElement
+			settings.buttonSize = target.value as 'sm' | 'md' | 'lg'
+			await saveSettingsSafe(settings)
+		})
+	})
+
+	document
+		.getElementById('settings-export')
+		?.addEventListener('click', async () => {
+			const success = await window.ipcRenderer.invoke('settings:export')
+			if (success) {
+				showToast('Settings exported')
+			} else {
+				showToast('Export canceled')
+			}
+		})
+
+	document
+		.getElementById('settings-import')
+		?.addEventListener('click', async () => {
+			const success = await window.ipcRenderer.invoke('settings:import')
+			if (success) {
+				showToast('Settings imported')
+				renderPanel()
+			} else {
+				showToast('Import failed or canceled')
+			}
+		})
+
+	document
+		.getElementById('settings-tray-icon')
+		?.addEventListener('click', async () => {
+			const result = await window.ipcRenderer.invoke('settings:open-file', {
+				title: 'Choose Tray Icon',
+				filters: [{name: 'Images', extensions: ['png', 'ico', 'jpg', 'jpeg']}],
+				properties: ['openFile'],
+			})
+			if (result) {
+				settings.customTrayIcon = result
+				await saveSettingsSafe(settings)
+				window.ipcRenderer.send('settings:set-tray-icon', result)
+				showToast('Tray icon updated')
+			}
+		})
+
+	document
+		.getElementById('settings-tray-icon-reset')
+		?.addEventListener('click', async () => {
+			settings.customTrayIcon = ''
+			await saveSettingsSafe(settings)
+			window.ipcRenderer.send('settings:set-tray-icon', '')
+			showToast('Tray icon reset')
+		})
+
+	document
+		.getElementById('settings-allowlist')
+		?.addEventListener('change', async e => {
+			const target = e.target as HTMLInputElement
+			settings.navigateAllowlist = target.checked
+			await saveSettingsSafe(settings)
+		})
+
+	const cspInput = document.getElementById(
+		'settings-csp',
+	) as HTMLInputElement | null
+	if (cspInput) {
+		cspInput.addEventListener('change', async e => {
+			const target = e.target as HTMLInputElement
+			settings.cspHeader = target.value
+			await saveSettingsSafe(settings)
+			window.ipcRenderer.send('settings:set-csp', target.value)
+		})
+	}
+
+	const customCss = document.getElementById(
+		'settings-custom-css',
+	) as HTMLTextAreaElement | null
+	if (customCss) {
+		customCss.addEventListener('input', () => {
+			settings.customCss = customCss.value
+		})
+		customCss.addEventListener('change', async () => {
+			await saveSettingsSafe(settings)
+		})
+	}
+
 	document
 		.getElementById('settings-reset')
 		?.addEventListener('click', async () => {
@@ -295,6 +515,9 @@ async function renderPanel(): Promise<void> {
 					alwaysOnTop: false,
 					searchEngine: {provider: 'google' as const},
 					paletteShortcut: 'CmdOrCtrl+Shift+P',
+					theme: 'system' as const,
+					opacity: 1,
+					zoomLevels: {},
 				}
 				await saveSettingsSafe(defaultSettings)
 				renderPanel()

@@ -18,7 +18,7 @@
 		target: [
 			{
 				target: 'nsis',
-				arch: ['x64'],
+				arch: ['x64', 'arm64'],
 			},
 		],
 		artifactName: '${productName}-Windows-${version}-Setup.${ext}',
@@ -31,7 +31,12 @@
 	},
 	linux: {
 		icon: 'public/icon.png',
-		target: ['AppImage'],
+		target: [
+			{
+				target: 'AppImage',
+				arch: ['x64', 'arm64'],
+			},
+		],
 		artifactName: '${productName}-Linux-${version}.${ext}',
 	},
 }

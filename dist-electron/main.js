@@ -3,7 +3,7 @@ import t from "node:path";
 import { app as n } from "electron";
 import r from "node:fs";
 import { fileURLToPath as i } from "node:url";
-//#region electron/settings.ts
+//#region electron/settings-utils.ts
 var a = {
 	google: "https://www.google.com/search?q=QUERY",
 	bing: "https://www.bing.com/search?q=QUERY",
@@ -13,7 +13,13 @@ var a = {
 function o(e, t) {
 	return (e.provider === "custom" ? e.customTemplate || a.google : a[e.provider]).split("QUERY").join(encodeURIComponent(t));
 }
-var s = {
+function s(e) {
+	let t = e.trim();
+	return t && !t.match(/^https?:\/\//i) && (t = `https://${t}`), t;
+}
+//#endregion
+//#region electron/settings.ts
+var c = {
 	windowBounds: {
 		width: 800,
 		height: 600,
@@ -38,116 +44,164 @@ var s = {
 	lastActiveUrl: "",
 	alwaysOnTop: !1,
 	searchEngine: { provider: "google" },
-	paletteShortcut: "CmdOrCtrl+Shift+P"
+	paletteShortcut: "CmdOrCtrl+Shift+P",
+	theme: "system",
+	opacity: 1,
+	zoomLevels: {},
+	buttonSize: "md",
+	sidebarMode: "compact",
+	scrollPositions: {},
+	customCss: "",
+	navigateAllowlist: !1,
+	cspHeader: "",
+	customTrayIcon: ""
 };
-function c() {
+function l() {
 	return t.join(n.getPath("userData"), "settings.json");
 }
-function l() {
-	let e = c();
-	if (!r.existsSync(e)) return d(s), s;
+function u() {
+	let e = l();
+	if (!r.existsSync(e)) return d(c), c;
 	try {
 		let t = r.readFileSync(e, "utf-8"), n = JSON.parse(t);
 		return {
 			windowBounds: {
-				...s.windowBounds,
+				...c.windowBounds,
 				...n.windowBounds
 			},
-			urls: n.urls ?? s.urls,
-			hotkey: n.hotkey ?? s.hotkey,
-			showPagesInTray: n.showPagesInTray ?? s.showPagesInTray,
-			navPosition: n.navPosition ?? s.navPosition,
-			launchAtLogin: n.launchAtLogin ?? s.launchAtLogin,
-			startMinimized: n.startMinimized ?? s.startMinimized,
-			minimizeToTray: n.minimizeToTray ?? s.minimizeToTray,
-			showNavControls: n.showNavControls ?? s.showNavControls,
-			showAddressBar: n.showAddressBar ?? s.showAddressBar,
-			lastActiveUrl: n.lastActiveUrl ?? s.lastActiveUrl,
-			alwaysOnTop: n.alwaysOnTop ?? s.alwaysOnTop,
-			searchEngine: n.searchEngine ?? s.searchEngine,
-			paletteShortcut: n.paletteShortcut ?? s.paletteShortcut
+			urls: n.urls ?? c.urls,
+			hotkey: n.hotkey ?? c.hotkey,
+			showPagesInTray: n.showPagesInTray ?? c.showPagesInTray,
+			navPosition: n.navPosition ?? c.navPosition,
+			launchAtLogin: n.launchAtLogin ?? c.launchAtLogin,
+			startMinimized: n.startMinimized ?? c.startMinimized,
+			minimizeToTray: n.minimizeToTray ?? c.minimizeToTray,
+			showNavControls: n.showNavControls ?? c.showNavControls,
+			showAddressBar: n.showAddressBar ?? c.showAddressBar,
+			lastActiveUrl: n.lastActiveUrl ?? c.lastActiveUrl,
+			alwaysOnTop: n.alwaysOnTop ?? c.alwaysOnTop,
+			searchEngine: n.searchEngine ?? c.searchEngine,
+			paletteShortcut: n.paletteShortcut ?? c.paletteShortcut,
+			theme: n.theme ?? c.theme,
+			opacity: n.opacity ?? c.opacity,
+			zoomLevels: n.zoomLevels ?? c.zoomLevels,
+			buttonSize: n.buttonSize ?? c.buttonSize,
+			sidebarMode: n.sidebarMode ?? c.sidebarMode,
+			scrollPositions: n.scrollPositions ?? c.scrollPositions,
+			customCss: n.customCss ?? c.customCss,
+			navigateAllowlist: n.navigateAllowlist ?? c.navigateAllowlist,
+			cspHeader: n.cspHeader ?? c.cspHeader,
+			customTrayIcon: n.customTrayIcon ?? c.customTrayIcon
 		};
 	} catch {
-		return s;
+		return c;
 	}
 }
-function u(e) {
-	let t = e.trim();
-	return t && !t.match(/^https?:\/\//i) && (t = `https://${t}`), t;
-}
 function d(e) {
-	let t = c(), n = t + ".tmp", i = t + ".bak";
+	let t = l(), n = t + ".tmp", i = t + ".bak";
 	try {
 		r.existsSync(t) && r.copyFileSync(t, i);
 	} catch {}
 	r.writeFileSync(n, JSON.stringify(e, null, 2), "utf-8"), r.renameSync(n, t);
 }
+function f(e) {
+	let t = e ?? {};
+	return {
+		windowBounds: {
+			...c.windowBounds,
+			...t.windowBounds
+		},
+		urls: t.urls ?? c.urls,
+		hotkey: t.hotkey ?? c.hotkey,
+		showPagesInTray: t.showPagesInTray ?? c.showPagesInTray,
+		navPosition: t.navPosition ?? c.navPosition,
+		launchAtLogin: t.launchAtLogin ?? c.launchAtLogin,
+		startMinimized: t.startMinimized ?? c.startMinimized,
+		minimizeToTray: t.minimizeToTray ?? c.minimizeToTray,
+		showNavControls: t.showNavControls ?? c.showNavControls,
+		showAddressBar: t.showAddressBar ?? c.showAddressBar,
+		lastActiveUrl: t.lastActiveUrl ?? c.lastActiveUrl,
+		alwaysOnTop: t.alwaysOnTop ?? c.alwaysOnTop,
+		searchEngine: t.searchEngine ?? c.searchEngine,
+		paletteShortcut: t.paletteShortcut ?? c.paletteShortcut,
+		theme: t.theme ?? c.theme,
+		opacity: t.opacity ?? c.opacity,
+		zoomLevels: t.zoomLevels ?? c.zoomLevels,
+		buttonSize: t.buttonSize ?? c.buttonSize,
+		sidebarMode: t.sidebarMode ?? c.sidebarMode,
+		scrollPositions: t.scrollPositions ?? c.scrollPositions,
+		customCss: t.customCss ?? c.customCss,
+		navigateAllowlist: t.navigateAllowlist ?? c.navigateAllowlist,
+		cspHeader: t.cspHeader ?? c.cspHeader,
+		customTrayIcon: t.customTrayIcon ?? c.customTrayIcon
+	};
+}
 //#endregion
 //#region electron/main.ts
-var { app: f, BrowserWindow: p, Tray: m, Menu: h, nativeImage: g, globalShortcut: _, ipcMain: v } = e(import.meta.url)("electron"), y = t.dirname(i(import.meta.url));
-process.env.APP_ROOT = t.join(y, "..");
-var b = process.env.VITE_DEV_SERVER_URL, x = t.join(process.env.APP_ROOT, "dist-electron"), S = t.join(process.env.APP_ROOT, "dist");
-process.env.VITE_PUBLIC = b ? t.join(process.env.APP_ROOT, "public") : S;
-var C, w, T, E, D = !1;
-function O(e) {
-	f.setLoginItemSettings({
+var { app: p, BrowserWindow: m, Tray: h, Menu: g, nativeImage: _, globalShortcut: v, ipcMain: y, dialog: b } = e(import.meta.url)("electron"), x = t.dirname(i(import.meta.url));
+process.env.APP_ROOT = t.join(x, "..");
+var S = process.env.VITE_DEV_SERVER_URL, C = t.join(process.env.APP_ROOT, "dist-electron"), w = t.join(process.env.APP_ROOT, "dist");
+process.env.VITE_PUBLIC = S ? t.join(process.env.APP_ROOT, "public") : w;
+var T, E, D, O, k = !1;
+function A(e) {
+	p.setLoginItemSettings({
 		openAtLogin: e,
 		openAsHidden: e
 	});
 }
-function k(e) {
-	T && _.unregister(T), _.register(e, () => {
-		C && (C.isVisible() ? C.hide() : C.show());
-	}) ? T = e : console.error("Failed to register global shortcut", e);
+function j(e) {
+	D && v.unregister(D), v.register(e, () => {
+		T && (T.isVisible() ? T.hide() : T.show());
+	}) ? D = e : console.error("Failed to register global shortcut", e);
 }
-function A(e) {
-	E && _.unregister(E), e.trim() && (_.register(e, () => {
-		C && (C.isVisible() || C.show(), C.webContents.send("palette:toggle"));
-	}) ? E = e : console.error("Failed to register palette shortcut", e));
+function M(e) {
+	O && v.unregister(O), e.trim() && (v.register(e, () => {
+		T && (T.isVisible() || T.show(), T.webContents.send("palette:toggle"));
+	}) ? O = e : console.error("Failed to register palette shortcut", e));
 }
-function j() {
-	let e = l();
-	T = e.hotkey, C = new p({
+function N() {
+	let e = u();
+	D = e.hotkey, T = new m({
 		icon: t.join(process.env.VITE_PUBLIC, "icon.ico"),
 		autoHideMenuBar: !0,
 		show: !1,
 		webPreferences: {
-			preload: t.join(y, "preload.mjs"),
+			preload: t.join(x, "preload.mjs"),
 			webviewTag: !0
 		}
-	}), C.setBounds(e.windowBounds), C.setAlwaysOnTop(e.alwaysOnTop), e.startMinimized || C.show(), C.on("close", (t) => {
-		let n = C?.getBounds() ?? e.windowBounds, r = l();
+	}), T.setBounds(e.windowBounds), T.setAlwaysOnTop(e.alwaysOnTop), T.setOpacity(e.opacity), e.startMinimized || T.show(), T.on("close", (t) => {
+		let n = T?.getBounds() ?? e.windowBounds, r = u();
 		d({
 			...r,
 			windowBounds: n
-		}), !D && r.minimizeToTray && (t.preventDefault(), C?.hide());
-	}), C.webContents.on("did-finish-load", () => {
-		C?.webContents.send("main-process-message", (/* @__PURE__ */ new Date()).toLocaleString()), b && C?.webContents.openDevTools();
-	}), b ? C.loadURL(b) : C.loadFile(t.join(S, "index.html"));
+		}), !k && r.minimizeToTray && (t.preventDefault(), T?.hide());
+	}), T.webContents.on("did-finish-load", () => {
+		T?.webContents.send("main-process-message", (/* @__PURE__ */ new Date()).toLocaleString()), S && T?.webContents.openDevTools();
+	}), S ? T.loadURL(S) : T.loadFile(t.join(w, "index.html"));
 }
-function M() {
-	let e = l(), t = [
+function P() {
+	let e = u(), t = [
 		{
 			label: "Settings",
 			click: () => {
-				C?.webContents.send("settings:toggle");
+				T?.webContents.send("settings:toggle");
 			}
 		},
 		{
 			label: "Show",
 			click: () => {
-				C?.show();
+				T?.show();
 			}
 		},
 		{ type: "separator" },
 		{
 			label: `${e.alwaysOnTop ? "✓ " : ""}Always on Top`,
 			click: () => {
-				let e = l(), t = !e.alwaysOnTop;
-				C?.setAlwaysOnTop(t), d({
+				let e = u(), t = !e.alwaysOnTop;
+				T?.setAlwaysOnTop(t), d({
 					...e,
 					alwaysOnTop: t
-				}), M();
+				}), P();
 			}
 		}
 	];
@@ -155,56 +209,120 @@ function M() {
 		t.push({
 			label: e.name || e.url,
 			click: () => {
-				C?.show(), C?.webContents.send("navigate-to", e.url);
+				T?.show(), T?.webContents.send("navigate-to", e.url);
 			}
 		});
 	}), t.push({ type: "separator" })), t.push({
 		label: "Quit",
 		click: () => {
-			D = !0, f.quit();
+			k = !0, p.quit();
 		}
 	});
-	let n = h.buildFromTemplate(t);
-	w?.setContextMenu(n);
+	let n = g.buildFromTemplate(t);
+	E?.setContextMenu(n);
 }
-function N() {
+function F() {
 	let e = t.join(process.env.VITE_PUBLIC, "icon.ico");
-	w = new m(g.createFromPath(e)), w.setToolTip("OctoDock"), M(), w.on("click", () => {
-		C?.show();
+	E = new h(_.createFromPath(e)), E.setToolTip("OctoDock"), P(), E.on("click", () => {
+		T?.show();
 	});
 }
-f.on("window-all-closed", () => {
-	process.platform !== "darwin" && (f.quit(), C = null);
-}), f.on("activate", () => {
-	p.getAllWindows().length === 0 && j();
-}), f.whenReady().then(() => {
-	let e = l();
-	k(e.hotkey), A(e.paletteShortcut || "CmdOrCtrl+Shift+P"), j(), N(), O(e.launchAtLogin), v.handle("settings:get", () => l()), v.handle("settings:set", (e, t) => (d(t), k(t.hotkey), A(t.paletteShortcut), O(t.launchAtLogin), t)), v.on("settings:updated", () => {
-		let e = l();
-		k(e.hotkey), A(e.paletteShortcut), O(e.launchAtLogin), M();
-	}), v.on("webview:url-changed", (e, t) => {
-		let n = l();
+p.on("window-all-closed", () => {
+	process.platform !== "darwin" && (p.quit(), T = null);
+}), p.on("activate", () => {
+	m.getAllWindows().length === 0 && N();
+}), p.whenReady().then(() => {
+	let e = u();
+	j(e.hotkey), M(e.paletteShortcut || "CmdOrCtrl+Shift+P"), N(), F(), A(e.launchAtLogin), y.handle("settings:get", () => u()), y.handle("settings:set", (e, t) => (d(t), j(t.hotkey), M(t.paletteShortcut), A(t.launchAtLogin), t)), y.on("settings:updated", () => {
+		let e = u();
+		j(e.hotkey), M(e.paletteShortcut), A(e.launchAtLogin), P();
+	}), y.on("webview:url-changed", (e, t) => {
+		let n = u();
 		n.lastActiveUrl = t, d(n);
-	}), v.handle("settings:validate-url", (e, t) => u(t)), v.handle("settings:get-last-url", () => {
-		let e = l();
+	}), y.handle("settings:validate-url", (e, t) => s(t)), y.handle("settings:get-last-url", () => {
+		let e = u();
 		return e.lastActiveUrl || e.urls[0]?.url || "https://github.com";
-	}), v.handle("url:build-search", (e, t) => o(l().searchEngine, t)), v.handle("settings:validate-hotkey", (e, t) => {
+	}), y.handle("url:build-search", (e, t) => o(u().searchEngine, t)), y.handle("settings:validate-hotkey", (e, t) => {
 		if (!t.trim()) return !1;
 		try {
-			let e = _.register(t, () => {});
-			return e && _.unregister(t), e;
+			let e = v.register(t, () => {});
+			return e && v.unregister(t), e;
 		} catch {
 			return !1;
 		}
-	}), v.on("settings:toggle-always-on-top", () => {
-		let e = l(), t = !e.alwaysOnTop;
-		C?.setAlwaysOnTop(t), d({
+	}), y.on("settings:toggle-always-on-top", () => {
+		let e = u(), t = !e.alwaysOnTop;
+		T?.setAlwaysOnTop(t), d({
 			...e,
 			alwaysOnTop: t
-		}), M();
+		}), P();
+	}), y.on("settings:set-opacity", (e, t) => {
+		T?.setOpacity(t);
+	}), y.handle("settings:export", async () => {
+		let e = await b.showSaveDialog(T, {
+			title: "Export Settings",
+			defaultPath: "octodock-settings.json",
+			filters: [{
+				name: "JSON",
+				extensions: ["json"]
+			}]
+		});
+		if (e.canceled || !e.filePath) return !1;
+		try {
+			let t = u();
+			return r.writeFileSync(e.filePath, JSON.stringify(t, null, 2), "utf-8"), !0;
+		} catch {
+			return !1;
+		}
+	}), y.handle("settings:open-file", async (e, t) => {
+		let n = await b.showOpenDialog(T, t);
+		return n.canceled || !n.filePaths.length ? null : n.filePaths[0];
+	}), y.handle("settings:import", async () => {
+		let e = await b.showOpenDialog(T, {
+			title: "Import Settings",
+			filters: [{
+				name: "JSON",
+				extensions: ["json"]
+			}],
+			properties: ["openFile"]
+		});
+		if (e.canceled || !e.filePaths.length) return !1;
+		try {
+			let t = r.readFileSync(e.filePaths[0], "utf-8"), n = f(JSON.parse(t));
+			return d(n), j(n.hotkey), M(n.paletteShortcut), A(n.launchAtLogin), T?.setAlwaysOnTop(n.alwaysOnTop), T?.setOpacity(n.opacity), P(), T?.webContents.send("settings:updated"), !0;
+		} catch {
+			return !1;
+		}
+	}), y.on("settings:set-tray-icon", (e, n) => {
+		if (E) if (n && r.existsSync(n)) {
+			let e = _.createFromPath(n);
+			E.setImage(e);
+		} else {
+			let e = _.createFromPath(t.join(process.env.VITE_PUBLIC, "icon.ico"));
+			E.setImage(e);
+		}
+	}), y.on("settings:set-csp", (e, t) => {
+		!T || !t.trim() || T.webContents.session.webRequest.onHeadersReceived({ urls: ["*://*/*"] }, (e, n) => {
+			e.responseHeaders && (e.responseHeaders["Content-Security-Policy"] = [t]), n({ responseHeaders: e.responseHeaders });
+		});
 	});
-}), f.on("will-quit", () => {
-	_.unregisterAll();
+}), y.handle("settings:open-file", async (e, t) => {
+	let n = await b.showOpenDialog(T, t);
+	return n.canceled || !n.filePaths.length ? null : n.filePaths[0];
+}), y.on("settings:set-tray-icon", (e, n) => {
+	if (E) if (n && r.existsSync(n)) {
+		let e = _.createFromPath(n);
+		E.setImage(e);
+	} else {
+		let e = _.createFromPath(t.join(process.env.VITE_PUBLIC, "icon.ico"));
+		E.setImage(e);
+	}
+}), y.on("settings:set-csp", (e, t) => {
+	!T || !t.trim() || T.webContents.session.webRequest.onHeadersReceived({ urls: ["*://*/*"] }, (e, n) => {
+		e.responseHeaders && (e.responseHeaders["Content-Security-Policy"] = [t]), n({ responseHeaders: e.responseHeaders });
+	});
+}), p.on("will-quit", () => {
+	v.unregisterAll();
 });
 //#endregion
-export { x as MAIN_DIST, S as RENDERER_DIST, b as VITE_DEV_SERVER_URL };
+export { C as MAIN_DIST, w as RENDERER_DIST, S as VITE_DEV_SERVER_URL };
