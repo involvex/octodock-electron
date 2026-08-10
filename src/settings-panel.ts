@@ -170,6 +170,10 @@ async function renderPanel(): Promise<void> {
 				<input type="checkbox" id="settings-show-address-bar" ${settings.showAddressBar ? 'checked' : ''} />
 				Show address bar
 			</label>
+			<label>
+				<input type="checkbox" id="settings-show-tabs" ${settings.showTabs ? 'checked' : ''} />
+				Show tabs
+			</label>
 		</div>
 		<div class="settings-panel__section">
 			<h3>Appearance</h3>
@@ -371,6 +375,14 @@ async function renderPanel(): Promise<void> {
 			await saveSettingsSafe(settings)
 		})
 
+	document
+		.getElementById('settings-show-tabs')
+		?.addEventListener('change', async e => {
+			const target = e.target as HTMLInputElement
+			settings.showTabs = target.checked
+			await saveSettingsSafe(settings)
+		})
+
 	document.querySelectorAll('input[name="theme"]').forEach(radio => {
 		radio.addEventListener('change', async e => {
 			const target = e.target as HTMLInputElement
@@ -518,6 +530,7 @@ async function renderPanel(): Promise<void> {
 					theme: 'system' as const,
 					opacity: 1,
 					zoomLevels: {},
+					showTabs: false,
 				}
 				await saveSettingsSafe(defaultSettings)
 				renderPanel()

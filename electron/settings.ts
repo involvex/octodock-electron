@@ -35,6 +35,7 @@ export interface Settings {
 	lastActiveUrl: string
 	alwaysOnTop: boolean
 	searchEngine: SearchEngine
+	showTabs: boolean
 	paletteShortcut: string
 	theme: 'light' | 'dark' | 'system'
 	opacity: number
@@ -65,6 +66,7 @@ const DEFAULT_SETTINGS: Settings = {
 	lastActiveUrl: '',
 	alwaysOnTop: false,
 	searchEngine: {provider: 'google'},
+	showTabs: false,
 	paletteShortcut: 'CmdOrCtrl+Shift+P',
 	theme: 'system',
 	opacity: 1,
@@ -110,6 +112,7 @@ export function getSettings(): Settings {
 			lastActiveUrl: parsed.lastActiveUrl ?? DEFAULT_SETTINGS.lastActiveUrl,
 			alwaysOnTop: parsed.alwaysOnTop ?? DEFAULT_SETTINGS.alwaysOnTop,
 			searchEngine: parsed.searchEngine ?? DEFAULT_SETTINGS.searchEngine,
+			showTabs: parsed.showTabs ?? DEFAULT_SETTINGS.showTabs,
 			paletteShortcut:
 				parsed.paletteShortcut ?? DEFAULT_SETTINGS.paletteShortcut,
 			theme: parsed.theme ?? DEFAULT_SETTINGS.theme,
@@ -171,6 +174,7 @@ export function sanitizeSettings(raw: unknown): Settings {
 		lastActiveUrl: parsed.lastActiveUrl ?? DEFAULT_SETTINGS.lastActiveUrl,
 		alwaysOnTop: parsed.alwaysOnTop ?? DEFAULT_SETTINGS.alwaysOnTop,
 		searchEngine: parsed.searchEngine ?? DEFAULT_SETTINGS.searchEngine,
+		showTabs: parsed.showTabs ?? DEFAULT_SETTINGS.showTabs,
 		paletteShortcut: parsed.paletteShortcut ?? DEFAULT_SETTINGS.paletteShortcut,
 		theme: parsed.theme ?? DEFAULT_SETTINGS.theme,
 		opacity: parsed.opacity ?? DEFAULT_SETTINGS.opacity,

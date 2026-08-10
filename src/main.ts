@@ -8,12 +8,24 @@ await initNavbar()
 
 const settings = await window.ipcRenderer.invoke('settings:get')
 const appEl = document.querySelector<HTMLDivElement>('#app')!
-initTabs(appEl, settings.urls || [])
+
+if (settings.showTabs) {
+	initTabs(appEl, settings.urls || [])
+}
 
 initSettingsPanel()
 
 await initCommandPalette((url: string) => {
-	setActiveTabUrl(url)
+	if (settings.showTabs) {
+		setActiveTabUrl(url)
+		return
+	}
+	const webview = document.getElementById(
+		'content-view',
+	) as WebviewElement | null
+	if (webview) {
+		webview.setAttribute('src', url)
+	}
 })
 
 window.ipcRenderer.on('main-process-message', (_event, message) => {
