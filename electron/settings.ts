@@ -18,6 +18,7 @@ export interface NavUrl {
 	name: string
 	url: string
 	icon?: string
+	showInTray: boolean
 }
 
 export interface Settings {
@@ -50,8 +51,8 @@ export interface Settings {
 const DEFAULT_SETTINGS: Settings = {
 	windowBounds: {width: 800, height: 600, x: 100, y: 100},
 	urls: [
-		{name: 'GitHub', url: 'https://github.com'},
-		{name: 'NPM', url: 'https://www.npmjs.com/'},
+		{name: 'GitHub', url: 'https://github.com', showInTray: true},
+		{name: 'NPM', url: 'https://www.npmjs.com/', showInTray: true},
 	],
 	hotkey: 'CmdOrCtrl+Shift+s',
 	showPagesInTray: true,
@@ -92,7 +93,10 @@ export function getSettings(): Settings {
 		const parsed = JSON.parse(raw) as Settings
 		return {
 			windowBounds: {...DEFAULT_SETTINGS.windowBounds, ...parsed.windowBounds},
-			urls: parsed.urls ?? DEFAULT_SETTINGS.urls,
+			urls: (parsed.urls ?? DEFAULT_SETTINGS.urls).map(u => ({
+				...u,
+				showInTray: u.showInTray ?? true,
+			})),
 			hotkey: parsed.hotkey ?? DEFAULT_SETTINGS.hotkey,
 			showPagesInTray:
 				parsed.showPagesInTray ?? DEFAULT_SETTINGS.showPagesInTray,
@@ -152,7 +156,10 @@ export function sanitizeSettings(raw: unknown): Settings {
 			...DEFAULT_SETTINGS.windowBounds,
 			...parsed.windowBounds,
 		},
-		urls: parsed.urls ?? DEFAULT_SETTINGS.urls,
+		urls: (parsed.urls ?? DEFAULT_SETTINGS.urls).map(u => ({
+			...u,
+			showInTray: u.showInTray ?? true,
+		})),
 		hotkey: parsed.hotkey ?? DEFAULT_SETTINGS.hotkey,
 		showPagesInTray: parsed.showPagesInTray ?? DEFAULT_SETTINGS.showPagesInTray,
 		navPosition: parsed.navPosition ?? DEFAULT_SETTINGS.navPosition,

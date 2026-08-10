@@ -173,17 +173,20 @@ function buildTrayMenu(): void {
 	]
 
 	if (settings.showPagesInTray) {
-		menuItems.push({type: 'separator'})
-		settings.urls.forEach(url => {
-			menuItems.push({
-				label: url.name || url.url,
-				click: () => {
-					win?.show()
-					win?.webContents.send('navigate-to', url.url)
-				},
+		const trayUrls = settings.urls.filter(u => u.showInTray)
+		if (trayUrls.length > 0) {
+			menuItems.push({type: 'separator'})
+			trayUrls.forEach(url => {
+				menuItems.push({
+					label: url.name || url.url,
+					click: () => {
+						win?.show()
+						win?.webContents.send('navigate-to', url.url)
+					},
+				})
 			})
-		})
-		menuItems.push({type: 'separator'})
+			menuItems.push({type: 'separator'})
+		}
 	}
 
 	menuItems.push({

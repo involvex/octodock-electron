@@ -28,10 +28,12 @@ var c = {
 	},
 	urls: [{
 		name: "GitHub",
-		url: "https://github.com"
+		url: "https://github.com",
+		showInTray: !0
 	}, {
 		name: "NPM",
-		url: "https://www.npmjs.com/"
+		url: "https://www.npmjs.com/",
+		showInTray: !0
 	}],
 	hotkey: "CmdOrCtrl+Shift+s",
 	showPagesInTray: !0,
@@ -69,7 +71,10 @@ function u() {
 				...c.windowBounds,
 				...n.windowBounds
 			},
-			urls: n.urls ?? c.urls,
+			urls: (n.urls ?? c.urls).map((e) => ({
+				...e,
+				showInTray: e.showInTray ?? !0
+			})),
 			hotkey: n.hotkey ?? c.hotkey,
 			showPagesInTray: n.showPagesInTray ?? c.showPagesInTray,
 			navPosition: n.navPosition ?? c.navPosition,
@@ -111,7 +116,10 @@ function f(e) {
 			...c.windowBounds,
 			...t.windowBounds
 		},
-		urls: t.urls ?? c.urls,
+		urls: (t.urls ?? c.urls).map((e) => ({
+			...e,
+			showInTray: e.showInTray ?? !0
+		})),
 		hotkey: t.hotkey ?? c.hotkey,
 		showPagesInTray: t.showPagesInTray ?? c.showPagesInTray,
 		navPosition: t.navPosition ?? c.navPosition,
@@ -205,14 +213,18 @@ function P() {
 			}
 		}
 	];
-	e.showPagesInTray && (t.push({ type: "separator" }), e.urls.forEach((e) => {
-		t.push({
-			label: e.name || e.url,
-			click: () => {
-				T?.show(), T?.webContents.send("navigate-to", e.url);
-			}
-		});
-	}), t.push({ type: "separator" })), t.push({
+	if (e.showPagesInTray) {
+		let n = e.urls.filter((e) => e.showInTray);
+		n.length > 0 && (t.push({ type: "separator" }), n.forEach((e) => {
+			t.push({
+				label: e.name || e.url,
+				click: () => {
+					T?.show(), T?.webContents.send("navigate-to", e.url);
+				}
+			});
+		}), t.push({ type: "separator" }));
+	}
+	t.push({
 		label: "Quit",
 		click: () => {
 			k = !0, p.quit();

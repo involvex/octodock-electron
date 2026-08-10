@@ -425,6 +425,13 @@ nav#navbar[data-position='left'][data-sidebar-mode='compact']:hover
 	opacity: 0.4;
 }
 
+.settings-url-tray {
+	accent-color: #646cff;
+	cursor: pointer;
+	margin: 0;
+	flex-shrink: 0;
+}
+
 .settings-url-row--drop-target {
 	border-top: 2px solid #646cff;
 }

@@ -526,7 +526,7 @@ async function renderPanel(): Promise<void> {
 }
 
 async function renderUrlList(
-	urls: Array<{name: string; url: string; icon?: string}>,
+	urls: Array<{name: string; url: string; icon?: string; showInTray: boolean}>,
 ): Promise<void> {
 	const container = document.getElementById('settings-urls')
 	if (!container) return
@@ -565,6 +565,7 @@ async function renderUrlList(
 		row.dataset.index = String(index)
 		row.innerHTML = `
 			<button type="button" class="settings-url-drag" aria-label="Drag to reorder" title="Drag to reorder">≡</button>
+			<input type="checkbox" class="settings-url-tray" ${entry.showInTray ? 'checked' : ''} title="Show in tray menu" />
 			<input type="text" class="settings-url-icon" value="${escapeHtml(entry.icon || '')}" placeholder="Icon URL (optional)" style="max-width: 120px;" />
 			<input type="text" class="settings-url-name" value="${escapeHtml(entry.name)}" placeholder="Name" />
 			<input type="text" class="settings-url-value" value="${escapeHtml(entry.url)}" placeholder="https://example.com" />
@@ -573,6 +574,7 @@ async function renderUrlList(
 
 		const dragHandle =
 			row.querySelector<HTMLButtonElement>('.settings-url-drag')!
+		const trayCheck = row.querySelector<HTMLInputElement>('.settings-url-tray')!
 		const iconInput = row.querySelector<HTMLInputElement>('.settings-url-icon')!
 		const nameInput = row.querySelector<HTMLInputElement>('.settings-url-name')!
 		const urlInput = row.querySelector<HTMLInputElement>('.settings-url-value')!
@@ -585,6 +587,13 @@ async function renderUrlList(
 		})
 		dragHandle.addEventListener('mouseup', () => {
 			row.draggable = false
+		})
+
+		trayCheck.addEventListener('change', async () => {
+			entry.showInTray = trayCheck.checked
+			const settings = await window.ipcRenderer.invoke('settings:get')
+			settings.urls = urls
+			await saveSettingsSafe(settings)
 		})
 
 		row.addEventListener('dragstart', e => {
