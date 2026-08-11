@@ -43,7 +43,7 @@ jobs:
         with:
           bun-version: latest
       - run: bun install
-      - run: bun run build
+      - run: bun run build -- --publish never
       - uses: actions/upload-artifact@v4
         with:
           name: build-${{ matrix.os }}
