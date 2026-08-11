@@ -244,16 +244,17 @@ nav#navbar[data-position='left'][data-sidebar-mode='expanded']
 }
 
 /* --- Sidebar hover expand --- */
-nav#navbar[data-position='left'][data-sidebar-mode='compact'] {
+nav#navbar[data-position='left'][data-sidebar-mode='compact'][data-hover-expand='true'] {
 	transition: width 0.2s ease;
 }
-nav#navbar[data-position='left'][data-sidebar-mode='compact']:hover {
+nav#navbar[data-position='left'][data-sidebar-mode='compact'][data-hover-expand='true']:hover {
 	width: 180px;
 }
-nav#navbar[data-position='left'][data-sidebar-mode='compact']:hover .nav-btn {
+nav#navbar[data-position='left'][data-sidebar-mode='compact'][data-hover-expand='true']:hover
+	.nav-btn {
 	justify-content: flex-start;
 }
-nav#navbar[data-position='left'][data-sidebar-mode='compact']:hover
+nav#navbar[data-position='left'][data-sidebar-mode='compact'][data-hover-expand='true']:hover
 	.nav-btn
 	.nav-label {
 	display: inline;

@@ -54,6 +54,7 @@ function renderNavbar(
 		zoomLevels: Record<string, number>
 		buttonSize: 'sm' | 'md' | 'lg'
 		sidebarMode: 'compact' | 'expanded'
+		compactHoverExpand: boolean
 		scrollPositions: Record<string, number>
 	},
 ): void {
@@ -103,7 +104,7 @@ function renderNavbar(
 	app.innerHTML = `
 		${addressBarHtml}
 		<div id="body-row">
-			<nav id="navbar" data-position="${settings.navPosition}" data-button-size="${settings.buttonSize}" data-sidebar-mode="${settings.sidebarMode}">
+			<nav id="navbar" data-position="${settings.navPosition}" data-button-size="${settings.buttonSize}" data-sidebar-mode="${settings.sidebarMode}" data-hover-expand="${settings.compactHoverExpand ? 'true' : 'false'}">
 				${urlsHtml}
 				${navControlsHtml}
 				<button id="nav-settings" type="button" class="nav-btn nav-settings-btn" title="Settings">⚙</button>

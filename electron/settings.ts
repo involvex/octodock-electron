@@ -42,6 +42,7 @@ export interface Settings {
 	zoomLevels: Record<string, number>
 	buttonSize: 'sm' | 'md' | 'lg'
 	sidebarMode: 'compact' | 'expanded'
+	compactHoverExpand: boolean
 	scrollPositions: Record<string, number>
 	customCss: string
 	navigateAllowlist: boolean
@@ -73,6 +74,7 @@ const DEFAULT_SETTINGS: Settings = {
 	zoomLevels: {},
 	buttonSize: 'md',
 	sidebarMode: 'compact',
+	compactHoverExpand: true,
 	scrollPositions: {},
 	customCss: '',
 	navigateAllowlist: false,
@@ -120,6 +122,8 @@ export function getSettings(): Settings {
 			zoomLevels: parsed.zoomLevels ?? DEFAULT_SETTINGS.zoomLevels,
 			buttonSize: parsed.buttonSize ?? DEFAULT_SETTINGS.buttonSize,
 			sidebarMode: parsed.sidebarMode ?? DEFAULT_SETTINGS.sidebarMode,
+			compactHoverExpand:
+				parsed.compactHoverExpand ?? DEFAULT_SETTINGS.compactHoverExpand,
 			scrollPositions:
 				parsed.scrollPositions ?? DEFAULT_SETTINGS.scrollPositions,
 			customCss: parsed.customCss ?? DEFAULT_SETTINGS.customCss,
@@ -181,6 +185,8 @@ export function sanitizeSettings(raw: unknown): Settings {
 		zoomLevels: parsed.zoomLevels ?? DEFAULT_SETTINGS.zoomLevels,
 		buttonSize: parsed.buttonSize ?? DEFAULT_SETTINGS.buttonSize,
 		sidebarMode: parsed.sidebarMode ?? DEFAULT_SETTINGS.sidebarMode,
+		compactHoverExpand:
+			parsed.compactHoverExpand ?? DEFAULT_SETTINGS.compactHoverExpand,
 		scrollPositions: parsed.scrollPositions ?? DEFAULT_SETTINGS.scrollPositions,
 		customCss: parsed.customCss ?? DEFAULT_SETTINGS.customCss,
 		navigateAllowlist:

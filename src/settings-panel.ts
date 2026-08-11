@@ -143,6 +143,10 @@ async function renderPanel(): Promise<void> {
 					Expanded sidebar
 				</label>
 			</div>
+			<label>
+				<input type="checkbox" id="settings-compact-hover-expand" ${settings.compactHoverExpand ? 'checked' : ''} ${settings.sidebarMode !== 'compact' ? 'disabled' : ''} />
+				Expand sidebar on hover (compact mode only)
+			</label>
 			<p class="settings-hint">Compact mode shows icons only. Hover over the sidebar to expand temporarily.</p>
 		</div>
 		<div class="settings-panel__section">
@@ -413,9 +417,23 @@ async function renderPanel(): Promise<void> {
 		radio.addEventListener('change', async e => {
 			const target = e.target as HTMLInputElement
 			settings.sidebarMode = target.value as 'compact' | 'expanded'
+			const hoverExpandCheckbox = document.getElementById(
+				'settings-compact-hover-expand',
+			) as HTMLInputElement | null
+			if (hoverExpandCheckbox) {
+				hoverExpandCheckbox.disabled = settings.sidebarMode !== 'compact'
+			}
 			await saveSettingsSafe(settings)
 		})
 	})
+
+	document
+		.getElementById('settings-compact-hover-expand')
+		?.addEventListener('change', async e => {
+			const target = e.target as HTMLInputElement
+			settings.compactHoverExpand = target.checked
+			await saveSettingsSafe(settings)
+		})
 
 	document.querySelectorAll('input[name="buttonSize"]').forEach(radio => {
 		radio.addEventListener('change', async e => {

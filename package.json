@@ -2,6 +2,7 @@
 	"name": "octodock-app",
 	"version": "0.0.1",
 	"private": true,
+	"description": "A desktop web dock for quick access to your favorite services.",
 	"author": "involvex",
 	"type": "module",
 	"main": "dist-electron/main.js",
