@@ -99,17 +99,9 @@ button:focus-visible {
 	outline: 4px auto -webkit-focus-ring-color;
 }
 
-@media (prefers-color-scheme: light) {
-	:root {
-		color: #213547;
-		background-color: #ffffff;
-	}
-	a:hover {
-		color: #747bff;
-	}
-	button {
-		background-color: #f9f9f9;
-	}
+.nav-btn--pin.nav-btn--active {
+	border-color: #646cff;
+	color: #646cff;
 }
 
 nav#navbar[data-position='top'] {
@@ -914,6 +906,11 @@ nav#navbar[data-position='left'] .nav-controls {
 :root[data-theme='light'] .cmd-result-item:hover,
 :root[data-theme='light'] .cmd-result-selected {
 	background-color: var(--bg-tertiary);
+}
+
+:root[data-theme='light'] .nav-btn--pin.nav-btn--active {
+	border-color: var(--accent);
+	color: var(--accent);
 }
 
 :root[data-theme='light'] .cmd-result-label,

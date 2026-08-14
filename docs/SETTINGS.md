@@ -32,6 +32,7 @@ interface Settings {
 	showAddressBar: boolean
 	lastActiveUrl: string
 	alwaysOnTop: boolean
+	alwaysOnTopHotkey: string
 	searchEngine: SearchEngine
 	paletteShortcut: string
 }
@@ -189,6 +190,18 @@ false
   - Tray context menu → "Always on Top" item.
   - Command palette → "Toggle Always on Top".
 
+### `alwaysOnTopHotkey`
+
+```json
+""
+```
+
+- **Type:** `string`
+- **Default:** `""` (empty string)
+- **Description:** The global keyboard shortcut to toggle the window's always-on-top state. Uses Electron's [accelerator format](https://www.electronjs.org/docs/latest/api/accelerator). Leave empty to disable.
+- **Configurable via:** Settings panel → "Always on Top Hotkey" input.
+- **Validation:** Validated against `globalShortcut.register()` in the settings panel. Invalid shortcuts show a red border.
+
 ### `searchEngine`
 
 ```json
@@ -239,6 +252,7 @@ false
 	"showAddressBar": false,
 	"lastActiveUrl": "",
 	"alwaysOnTop": false,
+	"alwaysOnTopHotkey": "",
 	"searchEngine": {"provider": "google"},
 	"paletteShortcut": "CmdOrCtrl+Shift+P"
 }

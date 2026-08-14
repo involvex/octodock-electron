@@ -50,6 +50,7 @@ let win: BrowserWindow | null
 let tray: Tray | null
 let currentHotkey: string
 let currentPaletteShortcut: string
+let currentAlwaysOnTopHotkey: string
 let forceQuitting = false
 
 function updateLaunchAtLogin(enabled: boolean): void {
@@ -97,6 +98,30 @@ function registerPaletteShortcut(shortcut: string): void {
 	}
 }
 
+function registerAlwaysOnTopHotkey(hotkey: string): void {
+	if (currentAlwaysOnTopHotkey) {
+		globalShortcut.unregister(currentAlwaysOnTopHotkey)
+	}
+	if (!hotkey.trim()) {
+		currentAlwaysOnTopHotkey = ''
+		return
+	}
+	const registered = globalShortcut.register(hotkey, () => {
+		if (!win) return
+		const currentSettings = getSettings()
+		const newValue = !currentSettings.alwaysOnTop
+		win.setAlwaysOnTop(newValue)
+		saveSettings({...currentSettings, alwaysOnTop: newValue})
+		buildTrayMenu()
+	})
+	if (!registered) {
+		console.error('Failed to register always-on-top hotkey', hotkey)
+		currentAlwaysOnTopHotkey = ''
+	} else {
+		currentAlwaysOnTopHotkey = hotkey
+	}
+}
+
 function createWindow() {
 	const settings = getSettings()
 	currentHotkey = settings.hotkey
@@ -125,6 +150,15 @@ function createWindow() {
 		if (!forceQuitting && currentSettings.minimizeToTray) {
 			event.preventDefault()
 			win?.hide()
+		}
+	})
+
+	win.webContents.on('before-input-event', (_event, input) => {
+		const mouseInput = input as {type: string; button?: number}
+		if (mouseInput.type === 'mouseDown' && mouseInput.button === 3) {
+			win?.webContents.send('webview:go-back')
+		} else if (mouseInput.type === 'mouseDown' && mouseInput.button === 4) {
+			win?.webContents.send('webview:go-forward')
 		}
 	})
 
@@ -236,6 +270,7 @@ app.whenReady().then(() => {
 	const settings = getSettings()
 	registerHotkey(settings.hotkey)
 	registerPaletteShortcut(settings.paletteShortcut || 'CmdOrCtrl+Shift+P')
+	registerAlwaysOnTopHotkey(settings.alwaysOnTopHotkey)
 	createWindow()
 	createTray()
 	updateLaunchAtLogin(settings.launchAtLogin)
@@ -248,6 +283,7 @@ app.whenReady().then(() => {
 		saveSettings(settings)
 		registerHotkey(settings.hotkey)
 		registerPaletteShortcut(settings.paletteShortcut)
+		registerAlwaysOnTopHotkey(settings.alwaysOnTopHotkey)
 		updateLaunchAtLogin(settings.launchAtLogin)
 		return settings
 	})
@@ -256,6 +292,7 @@ app.whenReady().then(() => {
 		const updatedSettings = getSettings()
 		registerHotkey(updatedSettings.hotkey)
 		registerPaletteShortcut(updatedSettings.paletteShortcut)
+		registerAlwaysOnTopHotkey(updatedSettings.alwaysOnTopHotkey)
 		updateLaunchAtLogin(updatedSettings.launchAtLogin)
 		buildTrayMenu()
 	})
@@ -353,6 +390,7 @@ app.whenReady().then(() => {
 			saveSettings(sanitized)
 			registerHotkey(sanitized.hotkey)
 			registerPaletteShortcut(sanitized.paletteShortcut)
+			registerAlwaysOnTopHotkey(sanitized.alwaysOnTopHotkey)
 			updateLaunchAtLogin(sanitized.launchAtLogin)
 			win?.setAlwaysOnTop(sanitized.alwaysOnTop)
 			win?.setOpacity(sanitized.opacity)

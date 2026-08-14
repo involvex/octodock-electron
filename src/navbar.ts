@@ -56,6 +56,7 @@ function renderNavbar(
 		sidebarMode: 'compact' | 'expanded'
 		compactHoverExpand: boolean
 		scrollPositions: Record<string, number>
+		alwaysOnTop: boolean
 	},
 ): void {
 	const urlsHtml = settings.urls
@@ -105,9 +106,10 @@ function renderNavbar(
 		${addressBarHtml}
 		<div id="body-row">
 			<nav id="navbar" data-position="${settings.navPosition}" data-button-size="${settings.buttonSize}" data-sidebar-mode="${settings.sidebarMode}" data-hover-expand="${settings.compactHoverExpand ? 'true' : 'false'}">
-				${urlsHtml}
-				${navControlsHtml}
-				<button id="nav-settings" type="button" class="nav-btn nav-settings-btn" title="Settings">⚙</button>
+			${urlsHtml}
+			${navControlsHtml}
+			<button id="nav-always-on-top" type="button" class="nav-btn nav-btn--icon-only nav-btn--pin ${settings.alwaysOnTop ? 'nav-btn--active' : ''}" title="Toggle Always on Top">📌</button>
+			<button id="nav-settings" type="button" class="nav-btn nav-settings-btn" title="Settings">⚙</button>
 			</nav>
 			<main id="content">
 				<div id="webview-error" class="webview-error" hidden>
@@ -128,6 +130,26 @@ function renderNavbar(
 
 	document.getElementById('nav-settings')?.addEventListener('click', () => {
 		window.toggleSettingsPanel?.()
+	})
+
+	document
+		.getElementById('nav-always-on-top')
+		?.addEventListener('click', () => {
+			window.ipcRenderer.send('settings:toggle-always-on-top')
+		})
+
+	window.ipcRenderer.on('webview:go-back', () => {
+		const webview = document.getElementById(
+			'content-view',
+		) as WebviewElement | null
+		webview?.goBack?.()
+	})
+
+	window.ipcRenderer.on('webview:go-forward', () => {
+		const webview = document.getElementById(
+			'content-view',
+		) as WebviewElement | null
+		webview?.goForward?.()
 	})
 
 	const webview = document.getElementById(

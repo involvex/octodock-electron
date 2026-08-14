@@ -100,6 +100,24 @@ The preload script (`electron/preload.ts`) exposes `ipcRenderer` with `.on()`, `
 - **Side effects:** Calls `saveSettings()` with updated `lastActiveUrl`.
 - **Defined in:** `electron/main.ts`
 
+### `webview:go-back`
+
+- **API:** `win?.webContents.send('webview:go-back')`
+- **Listened in renderer:** `window.ipcRenderer.on('webview:go-back', () => { webview?.goBack?.() })`
+- **Data payload:** None
+- **Description:** Sent when the user presses the mouse XButton1 (back button). The renderer calls `goBack()` on the webview to navigate back in history.
+- **Source file:** `electron/main.ts` → `win.webContents.on('before-input-event', ...)`
+- **Target file:** `src/navbar.ts` → `initNavbar()`
+
+### `webview:go-forward`
+
+- **API:** `win?.webContents.send('webview:go-forward')`
+- **Listened in renderer:** `window.ipcRenderer.on('webview:go-forward', () => { webview?.goForward?.() })`
+- **Data payload:** None
+- **Description:** Sent when the user presses the mouse XButton2 (forward button). The renderer calls `goForward()` on the webview to navigate forward in history.
+- **Source file:** `electron/main.ts` → `win.webContents.on('before-input-event', ...)`
+- **Target file:** `src/navbar.ts` → `initNavbar()`
+
 ---
 
 ## Main → Renderer (push)
@@ -155,6 +173,8 @@ The preload script (`electron/preload.ts`) exposes `ipcRenderer` with `.on()`, `
 | `settings:updated`              | on     | R → M (send) | (none)                  |
 | `settings:toggle-always-on-top` | on     | R → M (send) | (none)                  |
 | `webview:url-changed`           | on     | R → M (send) | `string`                |
+| `webview:go-back`               | send   | M → R        | (none)                  |
+| `webview:go-forward`            | send   | M → R        | (none)                  |
 | `palette:toggle`                | send   | M → R        | (none)                  |
 | `settings:toggle`               | send   | M → R        | (none)                  |
 | `navigate-to`                   | send   | M → R        | `string`                |

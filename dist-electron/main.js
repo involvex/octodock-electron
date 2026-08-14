@@ -58,7 +58,8 @@ var c = {
 	customCss: "",
 	navigateAllowlist: !1,
 	cspHeader: "",
-	customTrayIcon: ""
+	customTrayIcon: "",
+	alwaysOnTopHotkey: ""
 };
 function l() {
 	return t.join(n.getPath("userData"), "settings.json");
@@ -100,7 +101,8 @@ function u() {
 			customCss: n.customCss ?? c.customCss,
 			navigateAllowlist: n.navigateAllowlist ?? c.navigateAllowlist,
 			cspHeader: n.cspHeader ?? c.cspHeader,
-			customTrayIcon: n.customTrayIcon ?? c.customTrayIcon
+			customTrayIcon: n.customTrayIcon ?? c.customTrayIcon,
+			alwaysOnTopHotkey: n.alwaysOnTopHotkey ?? c.alwaysOnTopHotkey
 		};
 	} catch {
 		return c;
@@ -147,7 +149,8 @@ function f(e) {
 		customCss: t.customCss ?? c.customCss,
 		navigateAllowlist: t.navigateAllowlist ?? c.navigateAllowlist,
 		cspHeader: t.cspHeader ?? c.cspHeader,
-		customTrayIcon: t.customTrayIcon ?? c.customTrayIcon
+		customTrayIcon: t.customTrayIcon ?? c.customTrayIcon,
+		alwaysOnTopHotkey: t.alwaysOnTopHotkey ?? c.alwaysOnTopHotkey
 	};
 }
 //#endregion
@@ -156,24 +159,38 @@ var { app: p, BrowserWindow: m, Tray: h, Menu: g, nativeImage: _, globalShortcut
 process.env.APP_ROOT = t.join(x, "..");
 var S = process.env.VITE_DEV_SERVER_URL, C = t.join(process.env.APP_ROOT, "dist-electron"), w = t.join(process.env.APP_ROOT, "dist");
 process.env.VITE_PUBLIC = S ? t.join(process.env.APP_ROOT, "public") : w;
-var T, E, D, O, k = !1;
-function A(e) {
+var T, E, D, O, k, A = !1;
+function j(e) {
 	p.setLoginItemSettings({
 		openAtLogin: e,
 		openAsHidden: e
 	});
 }
-function j(e) {
+function M(e) {
 	D && v.unregister(D), v.register(e, () => {
 		T && (T.isVisible() ? T.hide() : T.show());
 	}) ? D = e : console.error("Failed to register global shortcut", e);
 }
-function M(e) {
+function N(e) {
 	O && v.unregister(O), e.trim() && (v.register(e, () => {
 		T && (T.isVisible() || T.show(), T.webContents.send("palette:toggle"));
 	}) ? O = e : console.error("Failed to register palette shortcut", e));
 }
-function N() {
+function P(e) {
+	if (k && v.unregister(k), !e.trim()) {
+		k = "";
+		return;
+	}
+	v.register(e, () => {
+		if (!T) return;
+		let e = u(), t = !e.alwaysOnTop;
+		T.setAlwaysOnTop(t), d({
+			...e,
+			alwaysOnTop: t
+		}), I();
+	}) ? k = e : (console.error("Failed to register always-on-top hotkey", e), k = "");
+}
+function F() {
 	let e = u();
 	D = e.hotkey, T = new m({
 		icon: t.join(process.env.VITE_PUBLIC, "icon.ico"),
@@ -188,12 +205,15 @@ function N() {
 		d({
 			...r,
 			windowBounds: n
-		}), !k && r.minimizeToTray && (t.preventDefault(), T?.hide());
+		}), !A && r.minimizeToTray && (t.preventDefault(), T?.hide());
+	}), T.webContents.on("before-input-event", (e, t) => {
+		let n = t;
+		n.type === "mouseDown" && n.button === 3 ? T?.webContents.send("webview:go-back") : n.type === "mouseDown" && n.button === 4 && T?.webContents.send("webview:go-forward");
 	}), T.webContents.on("did-finish-load", () => {
 		T?.webContents.send("main-process-message", (/* @__PURE__ */ new Date()).toLocaleString()), S && T?.webContents.openDevTools();
 	}), S ? T.loadURL(S) : T.loadFile(t.join(w, "index.html"));
 }
-function P() {
+function I() {
 	let e = u(), t = [
 		{
 			label: "Settings",
@@ -215,7 +235,7 @@ function P() {
 				T?.setAlwaysOnTop(t), d({
 					...e,
 					alwaysOnTop: t
-				}), P();
+				}), I();
 			}
 		}
 	];
@@ -233,27 +253,27 @@ function P() {
 	t.push({
 		label: "Quit",
 		click: () => {
-			k = !0, p.quit();
+			A = !0, p.quit();
 		}
 	});
 	let n = g.buildFromTemplate(t);
 	E?.setContextMenu(n);
 }
-function F() {
+function L() {
 	let e = t.join(process.env.VITE_PUBLIC, "icon.ico");
-	E = new h(_.createFromPath(e)), E.setToolTip("OctoDock"), P(), E.on("click", () => {
+	E = new h(_.createFromPath(e)), E.setToolTip("OctoDock"), I(), E.on("click", () => {
 		T?.show();
 	});
 }
 p.on("window-all-closed", () => {
 	process.platform !== "darwin" && (p.quit(), T = null);
 }), p.on("activate", () => {
-	m.getAllWindows().length === 0 && N();
+	m.getAllWindows().length === 0 && F();
 }), p.whenReady().then(() => {
 	let e = u();
-	j(e.hotkey), M(e.paletteShortcut || "CmdOrCtrl+Shift+P"), N(), F(), A(e.launchAtLogin), y.handle("settings:get", () => u()), y.handle("settings:set", (e, t) => (d(t), j(t.hotkey), M(t.paletteShortcut), A(t.launchAtLogin), t)), y.on("settings:updated", () => {
+	M(e.hotkey), N(e.paletteShortcut || "CmdOrCtrl+Shift+P"), P(e.alwaysOnTopHotkey), F(), L(), j(e.launchAtLogin), y.handle("settings:get", () => u()), y.handle("settings:set", (e, t) => (d(t), M(t.hotkey), N(t.paletteShortcut), P(t.alwaysOnTopHotkey), j(t.launchAtLogin), t)), y.on("settings:updated", () => {
 		let e = u();
-		j(e.hotkey), M(e.paletteShortcut), A(e.launchAtLogin), P();
+		M(e.hotkey), N(e.paletteShortcut), P(e.alwaysOnTopHotkey), j(e.launchAtLogin), I();
 	}), y.on("webview:url-changed", (e, t) => {
 		let n = u();
 		n.lastActiveUrl = t, d(n);
@@ -273,7 +293,7 @@ p.on("window-all-closed", () => {
 		T?.setAlwaysOnTop(t), d({
 			...e,
 			alwaysOnTop: t
-		}), P();
+		}), I();
 	}), y.on("settings:set-opacity", (e, t) => {
 		T?.setOpacity(t);
 	}), y.handle("settings:export", async () => {
@@ -307,7 +327,7 @@ p.on("window-all-closed", () => {
 		if (e.canceled || !e.filePaths.length) return !1;
 		try {
 			let t = r.readFileSync(e.filePaths[0], "utf-8"), n = f(JSON.parse(t));
-			return d(n), j(n.hotkey), M(n.paletteShortcut), A(n.launchAtLogin), T?.setAlwaysOnTop(n.alwaysOnTop), T?.setOpacity(n.opacity), P(), T?.webContents.send("settings:updated"), !0;
+			return d(n), M(n.hotkey), N(n.paletteShortcut), P(n.alwaysOnTopHotkey), j(n.launchAtLogin), T?.setAlwaysOnTop(n.alwaysOnTop), T?.setOpacity(n.opacity), I(), T?.webContents.send("settings:updated"), !0;
 		} catch {
 			return !1;
 		}

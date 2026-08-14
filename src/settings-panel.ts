@@ -104,6 +104,11 @@ async function renderPanel(): Promise<void> {
 			<p class="settings-hint">Press this shortcut to open the command palette</p>
 		</div>
 		<div class="settings-panel__section">
+			<h3>Always on Top Hotkey</h3>
+			<input type="text" id="settings-always-on-top-hotkey" value="${escapeHtml(settings.alwaysOnTopHotkey)}" placeholder="CmdOrCtrl+Shift+T (optional)" />
+			<p class="settings-hint">Global shortcut to toggle always-on-top. Leave empty to disable.</p>
+		</div>
+		<div class="settings-panel__section">
 			<h3>Search Engine</h3>
 			<select id="settings-search-engine">
 				<option value="google" ${settings.searchEngine?.provider === 'google' ? 'selected' : ''}>Google</option>
@@ -292,6 +297,23 @@ async function renderPanel(): Promise<void> {
 			}
 			target.style.borderColor = ''
 			settings.paletteShortcut = target.value
+			await saveSettingsSafe(settings)
+		})
+
+	document
+		.getElementById('settings-always-on-top-hotkey')
+		?.addEventListener('change', async e => {
+			const target = e.target as HTMLInputElement
+			const valid = await window.ipcRenderer.invoke(
+				'settings:validate-hotkey',
+				target.value,
+			)
+			if (!valid && target.value.trim()) {
+				target.style.borderColor = '#ff6b6b'
+				return
+			}
+			target.style.borderColor = ''
+			settings.alwaysOnTopHotkey = target.value
 			await saveSettingsSafe(settings)
 		})
 
@@ -543,6 +565,7 @@ async function renderPanel(): Promise<void> {
 					showAddressBar: false,
 					lastActiveUrl: '',
 					alwaysOnTop: false,
+					alwaysOnTopHotkey: '',
 					searchEngine: {provider: 'google' as const},
 					paletteShortcut: 'CmdOrCtrl+Shift+P',
 					theme: 'system' as const,

@@ -48,6 +48,7 @@ export interface Settings {
 	navigateAllowlist: boolean
 	cspHeader: string
 	customTrayIcon: string
+	alwaysOnTopHotkey: string
 }
 
 const DEFAULT_SETTINGS: Settings = {
@@ -80,6 +81,7 @@ const DEFAULT_SETTINGS: Settings = {
 	navigateAllowlist: false,
 	cspHeader: '',
 	customTrayIcon: '',
+	alwaysOnTopHotkey: '',
 }
 
 function getSettingsPath(): string {
@@ -131,6 +133,8 @@ export function getSettings(): Settings {
 				parsed.navigateAllowlist ?? DEFAULT_SETTINGS.navigateAllowlist,
 			cspHeader: parsed.cspHeader ?? DEFAULT_SETTINGS.cspHeader,
 			customTrayIcon: parsed.customTrayIcon ?? DEFAULT_SETTINGS.customTrayIcon,
+			alwaysOnTopHotkey:
+				parsed.alwaysOnTopHotkey ?? DEFAULT_SETTINGS.alwaysOnTopHotkey,
 		}
 	} catch {
 		return DEFAULT_SETTINGS
@@ -193,5 +197,7 @@ export function sanitizeSettings(raw: unknown): Settings {
 			parsed.navigateAllowlist ?? DEFAULT_SETTINGS.navigateAllowlist,
 		cspHeader: parsed.cspHeader ?? DEFAULT_SETTINGS.cspHeader,
 		customTrayIcon: parsed.customTrayIcon ?? DEFAULT_SETTINGS.customTrayIcon,
+		alwaysOnTopHotkey:
+			parsed.alwaysOnTopHotkey ?? DEFAULT_SETTINGS.alwaysOnTopHotkey,
 	}
 }
