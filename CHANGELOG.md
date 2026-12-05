@@ -2,6 +2,12 @@
 
 All notable changes to OctoDock are documented in this file.
 
+## [0.2.1] — 2026-12-05
+
+### Fixed
+
+- Include macOS zip artifacts in the Release workflow so `latest-mac.yml` can resolve updates
+
 ## [0.2.0] — 2026-12-05
 
 ### Added
