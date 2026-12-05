@@ -27,6 +27,7 @@ interface Settings {
 	navPosition: 'top' | 'left'
 	launchAtLogin: boolean
 	startMinimized: boolean
+	autoCheckUpdates: boolean
 	minimizeToTray: boolean
 	showNavControls: boolean
 	showAddressBar: boolean
@@ -130,6 +131,18 @@ false
 - **Default:** `false`
 - **Description:** If `true`, the window is hidden on startup (launches to tray without showing the main window).
 - **Configurable via:** Settings panel → "Startup" section.
+
+### `autoCheckUpdates`
+
+```json
+true
+```
+
+- **Type:** `boolean`
+- **Default:** `true`
+- **Description:** If `true`, packaged builds check GitHub Releases for a newer version ~5 seconds after launch. Updates are never downloaded without a confirmation dialog.
+- **Configurable via:** Settings panel → "Startup" section. Manual checks are available from the tray menu, About section, and command palette.
+- **Implementation:** `electron/updater.ts` via `electron-updater` against `involvex/octodock-electron` releases.
 
 ### `minimizeToTray`
 
@@ -247,6 +260,7 @@ false
 	"navPosition": "top",
 	"launchAtLogin": false,
 	"startMinimized": false,
+	"autoCheckUpdates": true,
 	"minimizeToTray": false,
 	"showNavControls": true,
 	"showAddressBar": false,

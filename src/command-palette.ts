@@ -128,6 +128,17 @@ function buildCommandItems(): CommandItem[] {
 		},
 	})
 
+	items.push({
+		id: 'check-updates',
+		label: 'Check for Updates',
+		description: 'Check GitHub Releases for a newer version',
+		icon: '⬆',
+		action: () => {
+			void window.ipcRenderer.invoke('updates:check')
+			togglePalette()
+		},
+	})
+
 	settingsCache.urls.forEach((entry, i) => {
 		const hasName = entry.name.trim().length > 0
 		const label = hasName ? entry.name : entry.url

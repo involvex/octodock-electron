@@ -8,9 +8,16 @@
 		output: 'release/${version}',
 	},
 	files: ['dist', 'dist-electron'],
+	publish: [
+		{
+			provider: 'github',
+			owner: 'involvex',
+			repo: 'octodock-electron',
+		},
+	],
 	mac: {
 		icon: 'public/icon.png',
-		target: ['dmg'],
+		target: ['dmg', 'zip'],
 		artifactName: '${productName}-Mac-${version}-Installer.${ext}',
 	},
 	win: {

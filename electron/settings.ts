@@ -49,6 +49,7 @@ export interface Settings {
 	cspHeader: string
 	customTrayIcon: string
 	alwaysOnTopHotkey: string
+	autoCheckUpdates: boolean
 }
 
 const DEFAULT_SETTINGS: Settings = {
@@ -82,6 +83,7 @@ const DEFAULT_SETTINGS: Settings = {
 	cspHeader: '',
 	customTrayIcon: '',
 	alwaysOnTopHotkey: '',
+	autoCheckUpdates: true,
 }
 
 function getSettingsPath(): string {
@@ -135,6 +137,8 @@ export function getSettings(): Settings {
 			customTrayIcon: parsed.customTrayIcon ?? DEFAULT_SETTINGS.customTrayIcon,
 			alwaysOnTopHotkey:
 				parsed.alwaysOnTopHotkey ?? DEFAULT_SETTINGS.alwaysOnTopHotkey,
+			autoCheckUpdates:
+				parsed.autoCheckUpdates ?? DEFAULT_SETTINGS.autoCheckUpdates,
 		}
 	} catch {
 		return DEFAULT_SETTINGS
@@ -199,5 +203,7 @@ export function sanitizeSettings(raw: unknown): Settings {
 		customTrayIcon: parsed.customTrayIcon ?? DEFAULT_SETTINGS.customTrayIcon,
 		alwaysOnTopHotkey:
 			parsed.alwaysOnTopHotkey ?? DEFAULT_SETTINGS.alwaysOnTopHotkey,
+		autoCheckUpdates:
+			parsed.autoCheckUpdates ?? DEFAULT_SETTINGS.autoCheckUpdates,
 	}
 }

@@ -6,6 +6,7 @@ import {
 	sanitizeSettings,
 	type Settings,
 } from './settings.ts'
+import {initAutoUpdater, checkForUpdates} from './updater.ts'
 import type {BrowserWindow, Tray, Event} from 'electron'
 import {createRequire} from 'node:module'
 import {fileURLToPath} from 'node:url'
@@ -223,13 +224,22 @@ function buildTrayMenu(): void {
 		}
 	}
 
-	menuItems.push({
-		label: 'Quit',
-		click: () => {
-			forceQuitting = true
-			app.quit()
+	menuItems.push(
+		{type: 'separator'},
+		{
+			label: 'Check for Updates',
+			click: () => {
+				void checkForUpdates({silent: false})
+			},
 		},
-	})
+		{
+			label: 'Quit',
+			click: () => {
+				forceQuitting = true
+				app.quit()
+			},
+		},
+	)
 
 	const contextMenu = Menu.buildFromTemplate(menuItems)
 	tray?.setContextMenu(contextMenu)
@@ -274,6 +284,20 @@ app.whenReady().then(() => {
 	createWindow()
 	createTray()
 	updateLaunchAtLogin(settings.launchAtLogin)
+	initAutoUpdater(
+		() => win,
+		() => {
+			forceQuitting = true
+		},
+	)
+
+	ipcMain.handle('app:get-version', () => {
+		return app.getVersion()
+	})
+
+	ipcMain.handle('updates:check', async () => {
+		await checkForUpdates({silent: false})
+	})
 
 	ipcMain.handle('settings:get', () => {
 		return getSettings()

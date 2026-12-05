@@ -277,12 +277,13 @@ Releases are managed by maintainers. The general flow:
 3. Tag the release (`git tag vX.Y.Z`) and push the tag (`git push origin vX.Y.Z`).
 4. The **Release** workflow (`.github/workflows/release.yml`) runs quality checks, builds installers on Ubuntu / Windows / macOS, and publishes a GitHub Release with the artifacts.
 5. Builds are currently **unsigned** — macOS Gatekeeper and Windows SmartScreen may warn on first launch.
+6. Auto-update (`electron-updater`) reads GitHub Releases (`latest.yml` / `latest-mac.yml` / `latest-linux.yml`). Trust model while unsigned: HTTPS GitHub assets + SHA-512 from the update manifests; Windows Authenticode checks are skipped until signing lands. **macOS auto-update requires a signed app** — the `zip` target is published so the feed is ready once signing/notarization is added.
 
 ### Supported Platforms
 
 | Platform | Target         | Architecture |
 | -------- | -------------- | ------------ |
-| macOS    | DMG            | host arch    |
+| macOS    | DMG + ZIP      | host arch    |
 | Windows  | NSIS Installer | x64, arm64   |
 | Linux    | AppImage       | x64, arm64   |
 

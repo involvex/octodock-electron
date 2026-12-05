@@ -164,6 +164,10 @@ async function renderPanel(): Promise<void> {
 				<input type="checkbox" id="settings-start-minimized" ${settings.startMinimized ? 'checked' : ''} />
 				Start minimized
 			</label>
+			<label>
+				<input type="checkbox" id="settings-auto-check-updates" ${settings.autoCheckUpdates ? 'checked' : ''} />
+				Automatically check for updates
+			</label>
 		</div>
 		<div class="settings-panel__section">
 			<h3>Behavior</h3>
@@ -245,8 +249,9 @@ async function renderPanel(): Promise<void> {
 		</div>
 		<div class="settings-panel__section settings-panel__about">
 			<h3>About</h3>
-			<p class="settings-about-text">OctoDock v0.1.0</p>
+			<p class="settings-about-text" id="settings-about-version">OctoDock</p>
 			<p class="settings-about-text">A desktop web dock for quick access to your favorite services.</p>
+			<button id="settings-check-updates" type="button" class="settings-backup-btn">Check for updates</button>
 		</div>
 		<div class="settings-panel__section">
 			<h3>Backup</h3>
@@ -375,6 +380,25 @@ async function renderPanel(): Promise<void> {
 			const target = e.target as HTMLInputElement
 			settings.startMinimized = target.checked
 			await saveSettingsSafe(settings)
+		})
+
+	document
+		.getElementById('settings-auto-check-updates')
+		?.addEventListener('change', async e => {
+			const target = e.target as HTMLInputElement
+			settings.autoCheckUpdates = target.checked
+			await saveSettingsSafe(settings)
+		})
+
+	void window.ipcRenderer.invoke('app:get-version').then((version: string) => {
+		const el = document.getElementById('settings-about-version')
+		if (el) el.textContent = `OctoDock v${version}`
+	})
+
+	document
+		.getElementById('settings-check-updates')
+		?.addEventListener('click', () => {
+			void window.ipcRenderer.invoke('updates:check')
 		})
 
 	document
@@ -552,8 +576,8 @@ async function renderPanel(): Promise<void> {
 				const defaultSettings = {
 					windowBounds: {width: 800, height: 600, x: 100, y: 100},
 					urls: [
-						{name: 'GitHub', url: 'https://github.com'},
-						{name: 'NPM', url: 'https://www.npmjs.com/'},
+						{name: 'GitHub', url: 'https://github.com', showInTray: true},
+						{name: 'NPM', url: 'https://www.npmjs.com/', showInTray: true},
 					],
 					hotkey: 'CmdOrCtrl+Shift+s',
 					showPagesInTray: true,
@@ -572,6 +596,15 @@ async function renderPanel(): Promise<void> {
 					opacity: 1,
 					zoomLevels: {},
 					showTabs: false,
+					buttonSize: 'md' as const,
+					sidebarMode: 'compact' as const,
+					compactHoverExpand: true,
+					scrollPositions: {},
+					customCss: '',
+					navigateAllowlist: false,
+					cspHeader: '',
+					customTrayIcon: '',
+					autoCheckUpdates: true,
 				}
 				await saveSettingsSafe(defaultSettings)
 				renderPanel()

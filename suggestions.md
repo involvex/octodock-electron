@@ -79,7 +79,7 @@ Ideas for improving OctoDock, organized by category and estimated effort.
 | 34  | **Unit tests**              | Add a test framework (Bun's built-in test runner) and write tests for `settings.ts`, `getFaviconUrl`, and `escapeHtml`. | Medium | ✅ Done     |
 | 35  | **CI/CD pipeline**          | Add GitHub Actions for lint, typecheck, build, and release (auto-publish on tag push).                                  | Medium | ✅ Done     |
 | 36  | **Sentry / error tracking** | Integrate Sentry or similar for crash reporting in production builds.                                                   | Medium | ⏳ Optional |
-| 37  | **Auto-update**             | Use `electron-updater` to check for and install updates automatically.                                                  | Medium | ⏳ Optional |
+| 37  | **Auto-update**             | Use `electron-updater` to check for and install updates automatically.                                                  | Medium | ✅ Done     |
 
 ---
 
@@ -125,5 +125,5 @@ All quick wins are now complete:
 26. ✅ Add unit tests (#34)
 27. ✅ Add CI/CD pipeline (#35)
 28. ⏳ Add Sentry error tracking (#36) — optional, requires @sentry/electron
-29. ⏳ Add auto-update (#37) — optional, requires electron-updater
+29. ✅ Add auto-update (#37)
 30. ✅ Add tab system (#3)

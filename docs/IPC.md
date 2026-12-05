@@ -69,6 +69,23 @@ The preload script (`electron/preload.ts`) exposes `ipcRenderer` with `.on()`, `
 - **Description:** Takes a search query and builds a URL using the configured search engine template. Replaces the `QUERY` placeholder with the URL-encoded search term.
 - **Defined in:** `electron/main.ts` (delegates to `buildSearchUrl()` in `electron/settings.ts`)
 
+### `app:get-version`
+
+- **API:** `ipcMain.handle('app:get-version', ...)`
+- **Calls from renderer:** `await window.ipcRenderer.invoke('app:get-version')`
+- **Returns:** `string` — the app version from `package.json` / `app.getVersion()`
+- **Description:** Used by the Settings About section to show the running version.
+- **Defined in:** `electron/main.ts`
+
+### `updates:check`
+
+- **API:** `ipcMain.handle('updates:check', ...)`
+- **Calls from renderer:** `await window.ipcRenderer.invoke('updates:check')`
+- **Returns:** `void` (dialogs are shown from the main process)
+- **Description:** Starts a non-silent update check. In packaged builds, prompts to download and then restart when an update is available. In development, shows an info dialog that checks only work when packaged.
+- **Side effects:** May download an update and call `quitAndInstall` after confirmation.
+- **Defined in:** `electron/main.ts` (delegates to `checkForUpdates()` in `electron/updater.ts`)
+
 ---
 
 ## Renderer → Main (send / fire-and-forget)

@@ -2,6 +2,22 @@
 
 All notable changes to OctoDock are documented in this file.
 
+## [0.2.0] — 2026-12-05
+
+### Added
+
+- Auto-update via `electron-updater` against GitHub Releases (confirm before download and restart)
+- Settings toggle for automatic update checks (default on)
+- Tray, About, and command-palette “Check for Updates” actions
+- Dynamic About version from `app.getVersion()`
+- macOS `zip` target alongside DMG for a valid `latest-mac.yml` feed
+- Builder `publish` config embedding the GitHub update feed in packaged apps
+
+### Notes
+
+- Builds remain unsigned; Windows Authenticode verification is skipped until signing lands
+- macOS in-app updates require a signed app; Windows/Linux updates work with the unsigned feed trust model
+
 ## [0.1.0] — 2026-12-05
 
 First public GitHub Release. Builds are currently unsigned.
