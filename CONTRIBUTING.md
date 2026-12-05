@@ -38,8 +38,8 @@ Be respectful and constructive. Treat everyone with kindness. Harassment, discri
 ### Clone and Install
 
 ```bash
-git clone https://github.com/involuxyz/octodock-electron-vite
-cd octodock-electron-vite
+git clone https://github.com/involvex/octodock-electron
+cd octodock-electron
 bun install
 ```
 
@@ -272,18 +272,19 @@ Contributions that add tests alongside new features are highly encouraged.
 
 Releases are managed by maintainers. The general flow:
 
-1. Update the version in `package.json` (conventional commits + semantic-release is planned; for now it's manual).
-2. Ensure `electron-builder.json5` artifact names are correct.
-3. Tag the release and push — CI/build will produce installers.
-4. Draft a GitHub Release with a changelog summary.
+1. Bump the version with `bun run bump-version <major|minor|patch>` (updates `package.json`).
+2. Commit the version bump and any release-note updates.
+3. Tag the release (`git tag vX.Y.Z`) and push the tag (`git push origin vX.Y.Z`).
+4. The **Release** workflow (`.github/workflows/release.yml`) runs quality checks, builds installers on Ubuntu / Windows / macOS, and publishes a GitHub Release with the artifacts.
+5. Builds are currently **unsigned** — macOS Gatekeeper and Windows SmartScreen may warn on first launch.
 
 ### Supported Platforms
 
-| Platform | Target         | Architecture                      |
-| -------- | -------------- | --------------------------------- |
-| macOS    | DMG            | Universal (Intel + Apple Silicon) |
-| Windows  | NSIS Installer | x64                               |
-| Linux    | AppImage       | x64                               |
+| Platform | Target         | Architecture |
+| -------- | -------------- | ------------ |
+| macOS    | DMG            | host arch    |
+| Windows  | NSIS Installer | x64, arm64   |
+| Linux    | AppImage       | x64, arm64   |
 
 ---
 

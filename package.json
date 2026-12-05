@@ -1,6 +1,6 @@
 {
 	"name": "octodock-app",
-	"version": "0.0.1",
+	"version": "0.1.0",
 	"private": true,
 	"description": "A desktop web dock for quick access to your favorite services.",
 	"author": "involvex",

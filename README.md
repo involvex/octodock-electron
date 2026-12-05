@@ -2,7 +2,7 @@
 
 > A desktop web dock for quick access to your favorite services.
 
-[![Build Status](https://github.com/involuxyz/octodock-electron-vite/actions/workflows/build.yml/badge.svg)](https://github.com/involuxyz/octodock-electron-vite/actions)
+[![Build Status](https://github.com/involvex/octodock-electron/actions/workflows/ci.yml/badge.svg)](https://github.com/involvex/octodock-electron/actions)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 
 ## Overview
@@ -38,7 +38,7 @@ OctoDock is a lightweight desktop application built with **Electron**, **Vite**,
 
 ### From a Release
 
-Download the latest installer from the [Releases](https://github.com/involuxyz/octodock-electron-vite/releases) page:
+Download the latest installer from the [Releases](https://github.com/involvex/octodock-electron/releases) page:
 
 | Platform | Format                  |
 | -------- | ----------------------- |
@@ -49,8 +49,8 @@ Download the latest installer from the [Releases](https://github.com/involuxyz/o
 ### Build from Source
 
 ```bash
-git clone https://github.com/involuxyz/octodock-electron-vite
-cd octodock-electron-vite
+git clone https://github.com/involvex/octodock-electron
+cd octodock-electron
 bun install
 bun run dev
 ```
@@ -115,7 +115,7 @@ You can also edit settings directly in the in-app Settings panel. See [docs/SETT
 ## Project Structure
 
 ```
-octodock-electron-vite/
+octodock-electron/
 ├── electron/                 # Electron main process
 │   ├── main.ts              # Main process entry (window, tray, IPC)
 │   ├── preload.ts           # Preload (contextBridge) — IPC bridge

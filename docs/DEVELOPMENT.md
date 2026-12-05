@@ -32,8 +32,8 @@ A practical, step-by-step guide for developing OctoDock locally.
 ## Setup
 
 ```bash
-git clone https://github.com/involuxyz/octodock-electron-vite
-cd octodock-electron-vite
+git clone https://github.com/involvex/octodock-electron
+cd octodock-electron
 bun install
 bun run dev
 ```
@@ -97,7 +97,7 @@ You generally don't need to set these manually — they're configured in `main.t
 ## Project Layout
 
 ```
-octodock-electron-vite/
+octodock-electron/
 ├── electron/                 # ← Main process (TypeScript → dist-electron/)
 │   ├── main.ts               # Entry: window, tray, IPC handlers, shortcuts
 │   ├── preload.ts            # contextBridge — exposes window.ipcRenderer
