@@ -69,6 +69,7 @@ jobs:
           mkdir -p dist-assets
           find artifacts -type f \( \
             -name '*.dmg' -o \
+            -name '*.zip' -o \
             -name '*.exe' -o \
             -name '*.AppImage' -o \
             -name '*.yml' -o \
