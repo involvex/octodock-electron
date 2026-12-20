@@ -240,9 +240,9 @@ false
 
 - **Type:** `string`
 - **Default:** `"CmdOrCtrl+Shift+P"`
-- **Description:** The global keyboard shortcut to open the command palette. Uses Electron's [accelerator format](https://www.electronjs.org/docs/latest/api/accelerator).
+- **Description:** The app-focused keyboard shortcut to open the command palette (only triggers while the OctoDock window or its `<webview>` is focused). Uses Electron's [accelerator format](https://www.electronjs.org/docs/latest/api/accelerator). Leave empty to disable.
 - **Configurable via:** Settings panel → "Command Palette Shortcut" input.
-- **Validation:** Validated against `globalShortcut.register()` in the settings panel.
+- **Validation:** Syntax-validated via `settings:validate-local-shortcut` (`isValidAccelerator()`), so shortcuts used by other apps are allowed.
 
 ---
 

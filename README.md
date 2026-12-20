@@ -76,29 +76,29 @@ This runs Prettier formatting, TypeScript compilation, Vite build, and `electron
 
 ### Keyboard Shortcuts
 
-| Shortcut          | Action                                     |
-| ----------------- | ------------------------------------------ |
-| `Ctrl+Shift+S`    | Toggle window visibility (configurable)    |
-| `Ctrl+Shift+P`    | Open command palette (configurable)        |
-| `Ctrl+R`          | Reload the current webview page            |
-| `Alt+←` / `Alt+→` | Navigate back / forward in webview history |
-| `Ctrl+1`–`Ctrl+9` | Switch to the corresponding bookmarked URL |
-| `Ctrl+L`          | Focus the address bar                      |
+| Shortcut          | Action                                                 |
+| ----------------- | ------------------------------------------------------ |
+| `Ctrl+Shift+S`    | Toggle window visibility (global, configurable)        |
+| `Ctrl+Shift+P`    | Open command palette (while app-focused, configurable) |
+| `Ctrl+R`          | Reload the current webview page                        |
+| `Alt+←` / `Alt+→` | Navigate back / forward in webview history             |
+| `Ctrl+1`–`Ctrl+9` | Switch to the corresponding bookmarked URL             |
+| `Ctrl+L`          | Focus the address bar                                  |
 
 ### Command Palette Commands
 
 Type `Ctrl+Shift+P` and then:
 
-| Command              | Description                            |
-| -------------------- | -------------------------------------- |
-| Settings             | Open the settings panel                |
-| Reload Page          | Reload the current webview             |
-| Go Back              | Navigate back in history               |
-| Go Forward           | Navigate forward in history            |
-| Toggle Always on Top | Pin/unpin the window                   |
-| `search <query>`     | Search the configured engine for query |
-| Bookmark entries     | Jump to any configured bookmark        |
-| Open URL...          | Prompt for a URL and navigate to it    |
+| Command              | Description                                  |
+| -------------------- | -------------------------------------------- |
+| Settings             | Open the settings panel                      |
+| Reload Page          | Reload the current webview                   |
+| Go Back              | Navigate back in history                     |
+| Go Forward           | Navigate forward in history                  |
+| Toggle Always on Top | Pin/unpin the window                         |
+| `search <query>`     | Search the configured engine for query       |
+| Bookmark entries     | Jump to any configured bookmark              |
+| Open URL...          | Type a URL or domain directly in the palette |
 
 ### Settings
 

@@ -17,7 +17,6 @@ function showToast(message: string): void {
 async function saveSettingsSafe(settings: unknown): Promise<boolean> {
 	try {
 		await window.ipcRenderer.invoke('settings:set', settings)
-		window.ipcRenderer.send('settings:updated')
 		return true
 	} catch {
 		showToast('Failed to save settings')
@@ -100,8 +99,8 @@ async function renderPanel(): Promise<void> {
 		</div>
 		<div class="settings-panel__section">
 			<h3>Command Palette Shortcut</h3>
-			<input type="text" id="settings-palette-shortcut" value="${escapeHtml(settings.paletteShortcut || 'CmdOrCtrl+Shift+P')}" placeholder="CmdOrCtrl+Shift+P" />
-			<p class="settings-hint">Press this shortcut to open the command palette</p>
+			<input type="text" id="settings-palette-shortcut" value="${escapeHtml(settings.paletteShortcut ?? 'CmdOrCtrl+Shift+P')}" placeholder="CmdOrCtrl+Shift+P" />
+			<p class="settings-hint">Only triggers while OctoDock is focused. Leave empty to disable.</p>
 		</div>
 		<div class="settings-panel__section">
 			<h3>Always on Top Hotkey</h3>
@@ -295,6 +294,16 @@ async function renderPanel(): Promise<void> {
 		.getElementById('settings-hotkey')
 		?.addEventListener('change', async e => {
 			const target = e.target as HTMLInputElement
+			const valid = await window.ipcRenderer.invoke(
+				'settings:validate-hotkey',
+				target.value,
+			)
+			if (!valid && target.value.trim()) {
+				target.style.borderColor = '#ff6b6b'
+				showToast('Invalid or already-in-use global hotkey')
+				return
+			}
+			target.style.borderColor = ''
 			settings.hotkey = target.value
 			await saveSettingsSafe(settings)
 		})
@@ -304,11 +313,12 @@ async function renderPanel(): Promise<void> {
 		?.addEventListener('change', async e => {
 			const target = e.target as HTMLInputElement
 			const valid = await window.ipcRenderer.invoke(
-				'settings:validate-hotkey',
+				'settings:validate-local-shortcut',
 				target.value,
 			)
 			if (!valid && target.value.trim()) {
 				target.style.borderColor = '#ff6b6b'
+				showToast('Invalid shortcut (include a modifier or function key)')
 				return
 			}
 			target.style.borderColor = ''

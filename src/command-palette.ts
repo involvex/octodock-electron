@@ -1,4 +1,5 @@
-import {debounce, escapeHtml} from './utils.ts'
+import {formatAccelerator, validateUrl} from '../electron/settings-utils.ts'
+import {escapeHtml, getFaviconUrl, looksLikeUrl} from './utils.ts'
 
 interface CommandItem {
 	id: string
@@ -9,11 +10,16 @@ interface CommandItem {
 	score?: number
 }
 
+const isMac = /Mac/.test(navigator.platform) || /Mac/.test(navigator.userAgent)
+
 let paletteVisible = false
 let paletteElement: HTMLElement | null = null
 let inputElement: HTMLInputElement | null = null
 let resultsElement: HTMLElement | null = null
+let shortcutBadgeElement: HTMLElement | null = null
+let previousFocusElement: HTMLElement | null = null
 let currentItems: CommandItem[] = []
+let displayedItems: CommandItem[] = []
 let selectedIndex = -1
 let navigateCallback: ((url: string) => void) | null = null
 let settingsCache: {
@@ -70,7 +76,7 @@ function buildCommandItems(): CommandItem[] {
 		description: 'Open settings panel',
 		icon: '⚙',
 		action: () => {
-			togglePalette()
+			hidePalette()
 			window.toggleSettingsPanel?.()
 		},
 	})
@@ -85,7 +91,7 @@ function buildCommandItems(): CommandItem[] {
 				'content-view',
 			) as WebviewElement | null
 			webviewEl?.reload?.()
-			togglePalette()
+			hidePalette()
 		},
 	})
 
@@ -99,7 +105,7 @@ function buildCommandItems(): CommandItem[] {
 				'content-view',
 			) as WebviewElement | null
 			webviewEl?.goBack?.()
-			togglePalette()
+			hidePalette()
 		},
 	})
 
@@ -113,7 +119,7 @@ function buildCommandItems(): CommandItem[] {
 				'content-view',
 			) as WebviewElement | null
 			webviewEl?.goForward?.()
-			togglePalette()
+			hidePalette()
 		},
 	})
 
@@ -124,7 +130,7 @@ function buildCommandItems(): CommandItem[] {
 		icon: '📌',
 		action: () => {
 			window.ipcRenderer.send('settings:toggle-always-on-top')
-			togglePalette()
+			hidePalette()
 		},
 	})
 
@@ -135,16 +141,15 @@ function buildCommandItems(): CommandItem[] {
 		icon: '⬆',
 		action: () => {
 			void window.ipcRenderer.invoke('updates:check')
-			togglePalette()
+			hidePalette()
 		},
 	})
 
 	settingsCache.urls.forEach((entry, i) => {
+		if (!entry.url.trim()) return
 		const hasName = entry.name.trim().length > 0
 		const label = hasName ? entry.name : entry.url
-		const faviconUrl =
-			entry.icon ||
-			`https://www.google.com/s2/favicons?domain=${new URL(entry.url).hostname}&sz=32`
+		const faviconUrl = entry.icon || getFaviconUrl(entry.url)
 		items.push({
 			id: `bookmark-${i}`,
 			label,
@@ -152,7 +157,7 @@ function buildCommandItems(): CommandItem[] {
 			icon: faviconUrl,
 			action: () => {
 				navigateCallback?.(entry.url)
-				togglePalette()
+				hidePalette()
 			},
 		})
 	})
@@ -160,19 +165,14 @@ function buildCommandItems(): CommandItem[] {
 	items.push({
 		id: 'open-url',
 		label: 'Open URL...',
-		description: 'Enter a URL to navigate',
+		description: 'Type a URL directly in the palette',
 		icon: '🌐',
 		action: () => {
-			const url = prompt('Enter URL:')
-			if (url) {
-				const validated = url.trim()
-				if (validated && !validated.match(/^https?:\/\//i)) {
-					navigateCallback?.(`https://${validated}`)
-				} else {
-					navigateCallback?.(validated)
-				}
+			if (inputElement) {
+				inputElement.value = 'https://'
+				inputElement.focus()
+				updateResults()
 			}
-			togglePalette()
 		},
 	})
 
@@ -186,6 +186,7 @@ function filterItems(query: string): CommandItem[] {
 	}
 
 	const lowerQuery = trimmed.toLowerCase()
+	const matches: CommandItem[] = []
 
 	if (
 		lowerQuery.startsWith('search ') ||
@@ -209,7 +210,7 @@ function filterItems(query: string): CommandItem[] {
 							searchQuery,
 						)
 						navigateCallback?.(searchUrl)
-						togglePalette()
+						hidePalette()
 					},
 					score: 100,
 				},
@@ -224,21 +225,39 @@ function filterItems(query: string): CommandItem[] {
 					}))
 					.filter(item => item.score !== undefined && item.score > -1)
 					.sort((a, b) => (b.score || 0) - (a.score || 0)),
-			].flat()
+			]
 		}
 	}
 
-	return currentItems
+	if (looksLikeUrl(trimmed)) {
+		const targetUrl = validateUrl(trimmed)
+		matches.push({
+			id: 'open-direct-url',
+			label: `Open ${targetUrl}`,
+			description: 'Press Enter to navigate',
+			icon: '🌐',
+			action: () => {
+				navigateCallback?.(targetUrl)
+				hidePalette()
+			},
+			score: 101,
+		})
+	}
+
+	const scored = currentItems
 		.map(item => ({
 			...item,
 			score: fuzzyScore(trimmed, item.label + ' ' + (item.description || '')),
 		}))
 		.filter(item => item.score !== undefined && item.score > -1)
 		.sort((a, b) => (b.score || 0) - (a.score || 0))
+
+	return [...matches, ...scored]
 }
 
 function renderResults(items: CommandItem[]): void {
 	if (!resultsElement) return
+	displayedItems = items
 
 	if (items.length === 0) {
 		resultsElement.innerHTML = `
@@ -251,6 +270,10 @@ function renderResults(items: CommandItem[]): void {
 		return
 	}
 
+	if (selectedIndex < 0 || selectedIndex >= items.length) {
+		selectedIndex = 0
+	}
+
 	resultsElement.innerHTML = items
 		.map((item, index) => {
 			const isSelected = index === selectedIndex
@@ -258,7 +281,7 @@ function renderResults(items: CommandItem[]): void {
 				? `<img src="${escapeHtml(item.icon)}" alt="" class="cmd-result-icon-img" onerror="this.style.display='none'" />`
 				: `<span class="cmd-result-icon-text">${item.icon || ''}</span>`
 			return `
-				<div class="cmd-result-item ${isSelected ? 'cmd-result-selected' : ''}" data-index="${index}" data-id="${item.id}">
+				<div class="cmd-result-item ${isSelected ? 'cmd-result-selected' : ''}" data-index="${index}" data-id="${escapeHtml(item.id)}">
 					<div class="cmd-result-main">
 						${iconHtml}
 						<span class="cmd-result-label">${escapeHtml(item.label)}</span>
@@ -272,8 +295,7 @@ function renderResults(items: CommandItem[]): void {
 	resultsElement.querySelectorAll('.cmd-result-item').forEach((el, index) => {
 		el.addEventListener('click', () => {
 			selectedIndex = index
-			const item = items[index]
-			item?.action()
+			displayedItems[index]?.action()
 		})
 		el.addEventListener('mouseenter', () => {
 			selectedIndex = index
@@ -293,6 +315,21 @@ function updateSelection(): void {
 	}
 }
 
+function updateResults(): void {
+	const query = inputElement?.value || ''
+	const filtered = filterItems(query)
+	selectedIndex = filtered.length > 0 ? 0 : -1
+	renderResults(filtered)
+}
+
+function updateShortcutBadge(shortcut: string): void {
+	if (!shortcutBadgeElement) return
+	const display = shortcut.trim()
+		? formatAccelerator(shortcut, isMac)
+		: 'Unbound'
+	shortcutBadgeElement.textContent = display
+}
+
 async function refreshItems(): Promise<void> {
 	const settings = await window.ipcRenderer.invoke('settings:get')
 	settingsCache = {
@@ -301,14 +338,19 @@ async function refreshItems(): Promise<void> {
 		searchEngine: settings.searchEngine,
 		paletteShortcut: settings.paletteShortcut,
 	}
+	updateShortcutBadge(settings.paletteShortcut ?? 'CmdOrCtrl+Shift+P')
 	currentItems = buildCommandItems()
-	const query = inputElement?.value || ''
-	const filtered = filterItems(query)
-	renderResults(filtered)
+	if (paletteVisible) {
+		updateResults()
+	}
 }
 
 async function showPalette(): Promise<void> {
 	if (paletteVisible) return
+	previousFocusElement =
+		document.activeElement instanceof HTMLElement
+			? document.activeElement
+			: null
 	paletteVisible = true
 	paletteElement?.classList.add('cmd-palette--visible')
 	inputElement?.focus()
@@ -321,23 +363,24 @@ function hidePalette(): void {
 	paletteElement?.classList.remove('cmd-palette--visible')
 	if (inputElement) inputElement.value = ''
 	selectedIndex = -1
+	if (previousFocusElement?.isConnected) {
+		previousFocusElement.focus()
+	} else {
+		const webview = document.getElementById(
+			'content-view',
+		) as HTMLElement | null
+		webview?.focus()
+	}
+	previousFocusElement = null
 }
 
 export function togglePalette(): void {
 	if (paletteVisible) {
 		hidePalette()
 	} else {
-		showPalette()
+		void showPalette()
 	}
 }
-
-const debouncedRefresh = debounce(async () => {
-	if (paletteVisible && inputElement) {
-		const query = inputElement.value
-		const filtered = filterItems(query)
-		renderResults(filtered)
-	}
-}, 150)
 
 export const initCommandPalette = async (navigate: (url: string) => void) => {
 	const app = document.querySelector<HTMLDivElement>('#app')!
@@ -346,9 +389,10 @@ export const initCommandPalette = async (navigate: (url: string) => void) => {
 	navigateCallback = navigate
 
 	const settings = await window.ipcRenderer.invoke('settings:get')
-	const shortcutDisplay = settings.paletteShortcut
-		.replace('CmdOrCtrl', 'Ctrl')
-		.replace('Shift+', 'Shift+')
+	const rawShortcut = settings.paletteShortcut ?? 'CmdOrCtrl+Shift+P'
+	const shortcutDisplay = rawShortcut.trim()
+		? formatAccelerator(rawShortcut, isMac)
+		: 'Unbound'
 
 	paletteElement = document.createElement('div')
 	paletteElement.id = 'command-palette'
@@ -360,7 +404,7 @@ export const initCommandPalette = async (navigate: (url: string) => void) => {
 				<kbd class="cmd-palette-shortcut">${escapeHtml(shortcutDisplay)}</kbd>
 				<span class="cmd-palette-title">Command Palette</span>
 			</div>
-			<input type="text" id="cmd-input" class="cmd-palette-input" placeholder="Type a command or search..." autocomplete="off" spellcheck="false" />
+			<input type="text" id="cmd-input" class="cmd-palette-input" placeholder="Type a command, search, or URL..." autocomplete="off" spellcheck="false" />
 			<div id="cmd-results" class="cmd-palette-results"></div>
 		</div>
 	`
@@ -368,22 +412,18 @@ export const initCommandPalette = async (navigate: (url: string) => void) => {
 
 	inputElement = paletteElement.querySelector('#cmd-input')!
 	resultsElement = paletteElement.querySelector('#cmd-results')!
+	shortcutBadgeElement = paletteElement.querySelector('.cmd-palette-shortcut')
 
 	paletteElement
 		.querySelector('.cmd-palette-overlay')
 		?.addEventListener('click', hidePalette)
 
 	inputElement.addEventListener('input', () => {
-		selectedIndex = -1
-		debouncedRefresh()
+		updateResults()
 	})
 
 	inputElement.addEventListener('keydown', e => {
-		const items =
-			resultsElement?.querySelectorAll(
-				'.cmd-result-item:not(.cmd-result-empty)',
-			) || []
-		const itemCount = items.length
+		const itemCount = displayedItems.length
 
 		switch (e.key) {
 			case 'Escape':
@@ -392,19 +432,22 @@ export const initCommandPalette = async (navigate: (url: string) => void) => {
 				break
 			case 'ArrowDown':
 				e.preventDefault()
-				selectedIndex = Math.min(selectedIndex + 1, itemCount - 1)
-				updateSelection()
+				if (itemCount > 0) {
+					selectedIndex = (selectedIndex + 1) % itemCount
+					updateSelection()
+				}
 				break
 			case 'ArrowUp':
 				e.preventDefault()
-				selectedIndex = Math.max(selectedIndex - 1, 0)
-				updateSelection()
+				if (itemCount > 0) {
+					selectedIndex = (selectedIndex - 1 + itemCount) % itemCount
+					updateSelection()
+				}
 				break
 			case 'Enter':
 				e.preventDefault()
-				if (selectedIndex >= 0 && selectedIndex < itemCount && inputElement) {
-					const item = filterItems(inputElement.value)[selectedIndex]
-					item?.action()
+				if (selectedIndex >= 0 && selectedIndex < itemCount) {
+					displayedItems[selectedIndex]?.action()
 				}
 				break
 			case 'Tab':
@@ -419,38 +462,5 @@ export const initCommandPalette = async (navigate: (url: string) => void) => {
 
 	window.ipcRenderer.on('palette:toggle', () => {
 		togglePalette()
-	})
-
-	const isMac =
-		/Mac/.test(navigator.platform) || /Mac/.test(navigator.userAgent)
-
-	const shortcut = settings.paletteShortcut || 'CmdOrCtrl+Shift+P'
-	const normalizedShortcut = shortcut.replace(
-		'CmdOrCtrl',
-		isMac ? 'Meta' : 'Control',
-	)
-
-	document.addEventListener('keydown', e => {
-		const ctrl = isMac ? e.metaKey : e.ctrlKey
-		const shift = e.shiftKey
-
-		const parts = normalizedShortcut.toLowerCase().split('+')
-		const needsCtrl =
-			parts.includes('ctrl') ||
-			parts.includes('control') ||
-			parts.includes('meta')
-		const needsShift = parts.includes('shift')
-		const key = parts[parts.length - 1]
-
-		if (
-			needsCtrl &&
-			ctrl &&
-			needsShift &&
-			shift &&
-			e.key.toLowerCase() === key
-		) {
-			e.preventDefault()
-			togglePalette()
-		}
 	})
 }

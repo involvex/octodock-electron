@@ -1,4 +1,4 @@
-import {escapeHtml} from './utils.ts'
+import {escapeHtml, getFaviconUrl} from './utils.ts'
 
 type BeforeInputPayload = {
 	type: string
@@ -14,16 +14,24 @@ interface BeforeInputEvent extends Event {
 	input: BeforeInputPayload
 }
 
-function getFaviconUrl(pageUrl: string): string {
-	try {
-		const url = new URL(pageUrl)
-		return `https://www.google.com/s2/favicons?domain=${url.hostname}&sz=32`
-	} catch {
-		return ''
-	}
+interface NavbarSettings {
+	urls: Array<{name: string; url: string; icon?: string}>
+	hotkey: string
+	paletteShortcut: string
+	navPosition: 'top' | 'left'
+	showNavControls: boolean
+	showAddressBar: boolean
+	lastActiveUrl: string
+	zoomLevels: Record<string, number>
+	buttonSize: 'sm' | 'md' | 'lg'
+	sidebarMode: 'compact' | 'expanded'
+	compactHoverExpand: boolean
+	scrollPositions: Record<string, number>
+	alwaysOnTop: boolean
 }
 
 let currentNavigateUrl: ((url: string) => void) | null = null
+let activeSettings: NavbarSettings | null = null
 
 // WhatsApp Web (and similar UA-sniffing sites) reject Electron's default
 // webview User-Agent (contains `Electron/...`), showing an
@@ -42,93 +50,103 @@ function getChromeUserAgent(): string {
 	}
 }
 
-const CHROME_UA = getChromeUserAgent()
+export const CHROME_UA = getChromeUserAgent()
+
+function createBookmarkButton(
+	entry: {name: string; url: string; icon?: string},
+	index: number,
+	onNavigate: (url: string) => void,
+): HTMLButtonElement {
+	const btn = document.createElement('button')
+	btn.id = `nav-url-${index}`
+	btn.type = 'button'
+	btn.className = 'nav-btn nav-url-item'
+	btn.setAttribute('data-url', entry.url)
+
+	const hasName = entry.name.trim().length > 0
+	const faviconUrl = entry.icon || getFaviconUrl(entry.url)
+
+	if (!hasName && faviconUrl) {
+		btn.classList.add('nav-btn--icon-only')
+		btn.title = entry.url
+		btn.innerHTML = `<img src="${escapeHtml(faviconUrl)}" alt="" class="nav-icon" onerror="this.style.display='none'" />`
+	} else {
+		const label = hasName ? escapeHtml(entry.name) : escapeHtml(entry.url)
+		if (faviconUrl) {
+			btn.innerHTML = `<img src="${escapeHtml(faviconUrl)}" alt="" class="nav-icon" onerror="this.style.display='none'" /><span class="nav-label">${label}</span>`
+		} else {
+			btn.textContent = hasName ? entry.name : entry.url
+		}
+	}
+
+	btn.addEventListener('click', () => {
+		onNavigate(entry.url)
+	})
+	return btn
+}
+
+function applyNavbarSettings(
+	settings: NavbarSettings,
+	onNavigate: (url: string) => void,
+): void {
+	activeSettings = settings
+
+	const addressBarWrapper = document.getElementById('address-bar-wrapper')
+	if (addressBarWrapper) {
+		addressBarWrapper.style.display = settings.showAddressBar ? '' : 'none'
+	}
+
+	const navControls = document.getElementById('nav-controls')
+	if (navControls) {
+		navControls.style.display = settings.showNavControls ? '' : 'none'
+	}
+
+	const pinBtn = document.getElementById('nav-always-on-top')
+	if (pinBtn) {
+		pinBtn.classList.toggle('nav-btn--active', settings.alwaysOnTop)
+	}
+
+	const navbar = document.getElementById('navbar')
+	if (!navbar) return
+
+	navbar.setAttribute('data-position', settings.navPosition)
+	navbar.setAttribute('data-button-size', settings.buttonSize)
+	navbar.setAttribute('data-sidebar-mode', settings.sidebarMode)
+	navbar.setAttribute(
+		'data-hover-expand',
+		settings.compactHoverExpand ? 'true' : 'false',
+	)
+
+	navbar.querySelectorAll('.nav-url-item').forEach(el => el.remove())
+	const anchor = navControls ?? pinBtn ?? null
+	const fragment = document.createDocumentFragment()
+	settings.urls.forEach((entry, i) => {
+		fragment.appendChild(createBookmarkButton(entry, i, onNavigate))
+	})
+	navbar.insertBefore(fragment, anchor)
+}
 
 export const initNavbar = async () => {
 	const app = document.querySelector<HTMLDivElement>('#app')!
-	const settings = await window.ipcRenderer.invoke('settings:get')
-
-	renderNavbar(app, settings)
-
-	window.ipcRenderer.on('settings:updated', async () => {
-		const updatedSettings = await window.ipcRenderer.invoke('settings:get')
-		renderNavbar(app, updatedSettings)
-	})
-
-	window.ipcRenderer.on('navigate-to', (_event, url: string) => {
-		currentNavigateUrl?.(url)
-	})
-}
-
-function renderNavbar(
-	app: HTMLDivElement,
-	settings: {
-		urls: Array<{name: string; url: string; icon?: string}>
-		hotkey: string
-		paletteShortcut: string
-		navPosition: 'top' | 'left'
-		showNavControls: boolean
-		showAddressBar: boolean
-		lastActiveUrl: string
-		zoomLevels: Record<string, number>
-		buttonSize: 'sm' | 'md' | 'lg'
-		sidebarMode: 'compact' | 'expanded'
-		compactHoverExpand: boolean
-		scrollPositions: Record<string, number>
-		alwaysOnTop: boolean
-	},
-): void {
-	const urlsHtml = settings.urls
-		.map((entry: {name: string; url: string; icon?: string}, i: number) => {
-			const hasName = entry.name.trim().length > 0
-			const faviconUrl = entry.icon || getFaviconUrl(entry.url)
-			const dataUrl = `data-url="${escapeHtml(entry.url)}"`
-
-			if (!hasName && faviconUrl) {
-				return `
-						<button id="nav-url-${i}" type="button" class="nav-btn nav-btn--icon-only" title="${escapeHtml(entry.url)}" ${dataUrl}>
-							<img src="${escapeHtml(faviconUrl)}" alt="" class="nav-icon" onerror="this.style.display='none'" />
-						</button>
-					`
-			}
-			const label = hasName ? escapeHtml(entry.name) : escapeHtml(entry.url)
-			if (faviconUrl) {
-				return `
-						<button id="nav-url-${i}" type="button" class="nav-btn" ${dataUrl}>
-							<img src="${escapeHtml(faviconUrl)}" alt="" class="nav-icon" onerror="this.style.display='none'" />
-							<span class="nav-label">${label}</span>
-						</button>
-					`
-			}
-			return `<button id="nav-url-${i}" type="button" class="nav-btn" ${dataUrl}>${label}</button>`
-		})
-		.join('')
-
-	const navControlsHtml = settings.showNavControls
-		? `
-	<div class="nav-controls">
-		<button id="nav-back" type="button" class="nav-ctrl-btn" title="Back">◀</button>
-		<button id="nav-forward" type="button" class="nav-ctrl-btn" title="Forward">▶</button>
-		<button id="nav-reload" type="button" class="nav-ctrl-btn" title="Reload">↻</button>
-	</div>
-`
-		: ''
-
-	const addressBarHtml = settings.showAddressBar
-		? `<div id="address-bar-wrapper"><input type="url" id="address-bar" class="address-bar" placeholder="https://example.com" /></div>`
-		: ''
+	const settings = (await window.ipcRenderer.invoke(
+		'settings:get',
+	)) as NavbarSettings
+	activeSettings = settings
 
 	const initialUrl =
 		settings.lastActiveUrl || settings.urls[0]?.url || 'https://github.com'
 
 	app.innerHTML = `
-		${addressBarHtml}
+		<div id="address-bar-wrapper"><input type="url" id="address-bar" class="address-bar" placeholder="https://example.com" /></div>
 		<div id="body-row">
-			<nav id="navbar" data-position="${settings.navPosition}" data-button-size="${settings.buttonSize}" data-sidebar-mode="${settings.sidebarMode}" data-hover-expand="${settings.compactHoverExpand ? 'true' : 'false'}">
-			${urlsHtml}
-			${navControlsHtml}
-			<button id="nav-always-on-top" type="button" class="nav-btn nav-btn--icon-only nav-btn--pin ${settings.alwaysOnTop ? 'nav-btn--active' : ''}" title="Toggle Always on Top">📌</button>
-			<button id="nav-settings" type="button" class="nav-btn nav-settings-btn" title="Settings">⚙</button>
+			<nav id="navbar">
+				<div id="nav-controls" class="nav-controls">
+					<button id="nav-back" type="button" class="nav-ctrl-btn" title="Back">◀</button>
+					<button id="nav-forward" type="button" class="nav-ctrl-btn" title="Forward">▶</button>
+					<button id="nav-reload" type="button" class="nav-ctrl-btn" title="Reload">↻</button>
+				</div>
+				<button id="nav-always-on-top" type="button" class="nav-btn nav-btn--icon-only nav-btn--pin" title="Toggle Always on Top">📌</button>
+				<button id="nav-settings" type="button" class="nav-btn nav-settings-btn" title="Settings">⚙</button>
 			</nav>
 			<main id="content">
 				<div id="webview-error" class="webview-error" hidden>
@@ -140,38 +158,14 @@ function renderNavbar(
 				</div>
 				<webview
 					id="content-view"
-					src="${initialUrl}"
-					useragent="${CHROME_UA}"
+					src="${escapeHtml(initialUrl)}"
+					useragent="${escapeHtml(CHROME_UA)}"
 					partition="persist:octodock"
 					allowpopups
 				></webview>
 			</main>
 		</div>
 	`
-
-	document.getElementById('nav-settings')?.addEventListener('click', () => {
-		window.toggleSettingsPanel?.()
-	})
-
-	document
-		.getElementById('nav-always-on-top')
-		?.addEventListener('click', () => {
-			window.ipcRenderer.send('settings:toggle-always-on-top')
-		})
-
-	window.ipcRenderer.on('webview:go-back', () => {
-		const webview = document.getElementById(
-			'content-view',
-		) as WebviewElement | null
-		webview?.goBack?.()
-	})
-
-	window.ipcRenderer.on('webview:go-forward', () => {
-		const webview = document.getElementById(
-			'content-view',
-		) as WebviewElement | null
-		webview?.goForward?.()
-	})
 
 	const webview = document.getElementById(
 		'content-view',
@@ -184,7 +178,126 @@ function renderNavbar(
 
 	if (!webview) return
 
-	webview.addEventListener('did-fail-load', _e => {
+	const updateNotificationBadge = (url: string, title: string): void => {
+		const badgeMatch = title.match(/^\((\d+)\)/) ?? title.match(/^\[(\d+)\]/)
+		const count = badgeMatch ? parseInt(badgeMatch[1], 10) : 0
+
+		const btn = document.querySelector<HTMLElement>(
+			`[data-url="${CSS.escape(url)}"]`,
+		)
+		if (!btn) return
+
+		let badge = btn.querySelector<HTMLElement>('.nav-badge')
+		if (count > 0) {
+			if (!badge) {
+				badge = document.createElement('span')
+				badge.className = 'nav-badge'
+				btn.appendChild(badge)
+			}
+			badge.textContent = count > 99 ? '99+' : String(count)
+		} else if (badge) {
+			badge.remove()
+		}
+	}
+
+	const restoreScrollPosition = async (url: string): Promise<void> => {
+		const savedY = activeSettings?.scrollPositions[url]
+		if (savedY) {
+			await webview.executeJavaScript(`window.scrollTo(0, ${savedY})`)
+		}
+	}
+
+	const injectCustomCss = async (): Promise<void> => {
+		const s = await window.ipcRenderer.invoke('settings:get')
+		const css = typeof s.customCss === 'string' ? s.customCss.trim() : ''
+		await webview.executeJavaScript(`
+			(() => {
+				const existing = document.getElementById('octodock-custom-css');
+				if (!${JSON.stringify(Boolean(css))}) {
+					existing?.remove();
+					return;
+				}
+				const style = existing ?? document.createElement('style');
+				style.id = 'octodock-custom-css';
+				style.textContent = ${JSON.stringify(css)};
+				if (!existing) document.head.appendChild(style);
+			})()
+		`)
+	}
+
+	const navigate = (url: string): void => {
+		if (!url) return
+		const prevUrl = webview.getURL()
+		if (activeSettings && prevUrl && prevUrl !== url) {
+			const currentZoom = webview.getZoomLevel()
+			if (currentZoom !== 0) {
+				activeSettings.zoomLevels[prevUrl] = currentZoom
+			}
+			const snapshot = activeSettings
+			webview
+				.executeJavaScript('window.scrollY')
+				.then(y => {
+					if (typeof y === 'number' && y > 0) {
+						snapshot.scrollPositions[prevUrl] = y
+					}
+				})
+				.catch(() => {})
+		}
+		if (webview.getAttribute('useragent') !== CHROME_UA) {
+			webview.setAttribute('useragent', CHROME_UA)
+		}
+		webview.setAttribute('src', url)
+		const savedZoom = activeSettings?.zoomLevels[url]
+		if (savedZoom) {
+			webview.setZoomLevel(savedZoom)
+		}
+	}
+
+	currentNavigateUrl = navigate
+	applyNavbarSettings(settings, navigate)
+
+	document.getElementById('nav-settings')?.addEventListener('click', () => {
+		window.toggleSettingsPanel?.()
+	})
+
+	document
+		.getElementById('nav-always-on-top')
+		?.addEventListener('click', () => {
+			window.ipcRenderer.send('settings:toggle-always-on-top')
+		})
+
+	document.getElementById('nav-back')?.addEventListener('click', () => {
+		webview.goBack?.()
+	})
+	document.getElementById('nav-forward')?.addEventListener('click', () => {
+		webview.goForward?.()
+	})
+	document.getElementById('nav-reload')?.addEventListener('click', () => {
+		webview.reload?.()
+	})
+
+	document
+		.getElementById('webview-error-retry')
+		?.addEventListener('click', () => {
+			const url = webview.getURL() || webview.getAttribute('src') || ''
+			navigate(url)
+		})
+
+	if (addressBar) {
+		addressBar.addEventListener('keydown', e => {
+			if (e.key === 'Enter') {
+				e.preventDefault()
+				let url = addressBar.value.trim()
+				if (url && !/^https?:\/\//i.test(url)) {
+					url = `https://${url}`
+					addressBar.value = url
+				}
+				navigate(url)
+			}
+		})
+	}
+
+	webview.addEventListener('did-fail-load', () => {
 		const url = webview.getURL()
 		console.error('Webview failed to load:', url)
 		if (errorOverlay) {
@@ -212,11 +325,11 @@ function renderNavbar(
 		if (addressBar) addressBar.value = url
 		window.ipcRenderer.send('webview:url-changed', url)
 
-		restoreScrollPosition(url)
+		void restoreScrollPosition(url)
 
 		const title = webview.getTitle()
-		if (title) {
-			const entry = settings.urls.find(u => u.url === url)
+		if (title && activeSettings) {
+			const entry = activeSettings.urls.find(u => u.url === url)
 			if (entry && !entry.name) {
 				const btn = document.querySelector<HTMLElement>(
 					`[data-url="${CSS.escape(url)}"]`,
@@ -231,15 +344,22 @@ function renderNavbar(
 		}
 
 		const zoom = webview.getZoomLevel()
-		if (zoom !== 0 && settings.zoomLevels[url] !== zoom) {
-			settings.zoomLevels[url] = zoom
-			window.ipcRenderer.invoke('settings:get').then(s => {
-				s.zoomLevels = settings.zoomLevels
-				window.ipcRenderer.invoke('settings:set', s)
+		if (
+			activeSettings &&
+			zoom !== 0 &&
+			activeSettings.zoomLevels[url] !== zoom
+		) {
+			activeSettings.zoomLevels[url] = zoom
+			const nextZoomLevels = {...activeSettings.zoomLevels}
+			window.ipcRenderer.invoke('settings:get').then(latest => {
+				if (latest.zoomLevels?.[url] !== zoom) {
+					latest.zoomLevels = {...latest.zoomLevels, ...nextZoomLevels}
+					void window.ipcRenderer.invoke('settings:set', latest)
+				}
 			})
 		}
 
-		injectCustomCss()
+		void injectCustomCss()
 	})
 
 	webview.addEventListener(
@@ -257,119 +377,6 @@ function renderNavbar(
 			}
 		},
 	)
-
-	const injectCustomCss = async () => {
-		const s = await window.ipcRenderer.invoke('settings:get')
-		if (s.customCss && s.customCss.trim()) {
-			const css = s.customCss.replace(/</g, '&lt;').replace(/>/g, '&gt;')
-			await webview.executeJavaScript(`
-				(() => {
-					const style = document.createElement('style');
-					style.id = 'octodock-custom-css';
-					style.textContent = ${JSON.stringify(css)};
-					document.head.appendChild(style);
-				})()
-			`)
-		}
-	}
-
-	document
-		.getElementById('webview-error-retry')
-		?.addEventListener('click', () => {
-			const url = webview.getURL() || webview.getAttribute('src') || ''
-			navigate(url)
-		})
-
-	function updateNotificationBadge(url: string, title: string): void {
-		const badgeMatch = title.match(/^\((\d+)\)/) ?? title.match(/^\[(\d+)\]/)
-		const count = badgeMatch ? parseInt(badgeMatch[1]) : 0
-
-		const btn = document.querySelector<HTMLElement>(
-			`[data-url="${CSS.escape(url)}"]`,
-		)
-		if (!btn) return
-
-		let badge = btn.querySelector<HTMLElement>('.nav-badge')
-		if (count > 0) {
-			if (!badge) {
-				badge = document.createElement('span')
-				badge.className = 'nav-badge'
-				btn.appendChild(badge)
-			}
-			badge.textContent = count > 99 ? '99+' : String(count)
-		} else if (badge) {
-			badge.remove()
-		}
-	}
-
-	const navigate = (url: string) => {
-		const prevUrl = webview.getURL()
-		if (prevUrl && prevUrl !== url) {
-			const currentZoom = webview.getZoomLevel()
-			if (currentZoom !== 0) {
-				settings.zoomLevels[prevUrl] = currentZoom
-			}
-			webview
-				.executeJavaScript('window.scrollY')
-				.then(y => {
-					if ((y as number) > 0) {
-						settings.scrollPositions[prevUrl] = y as number
-					}
-				})
-				.catch(() => {})
-		}
-		if (webview.getAttribute('useragent') !== CHROME_UA) {
-			webview.setAttribute('useragent', CHROME_UA)
-		}
-		webview.setAttribute('src', url)
-		const savedZoom = settings.zoomLevels[url]
-		if (savedZoom) {
-			webview.setZoomLevel(savedZoom)
-		}
-	}
-
-	async function restoreScrollPosition(url: string): Promise<void> {
-		const savedY = settings.scrollPositions[url]
-		if (savedY && webview) {
-			await webview.executeJavaScript(`window.scrollTo(0, ${savedY})`)
-		}
-	}
-
-	currentNavigateUrl = navigate
-
-	if (addressBar) {
-		addressBar.addEventListener('keydown', e => {
-			if (e.key === 'Enter') {
-				e.preventDefault()
-				let url = addressBar.value.trim()
-				if (url && !/^https?:\/\//i.test(url)) {
-					url = `https://${url}`
-					addressBar.value = url
-				}
-				navigate(url)
-			}
-		})
-	}
-
-	settings.urls.forEach(
-		(entry: {name: string; url: string; icon?: string}, i: number) => {
-			document.getElementById(`nav-url-${i}`)?.addEventListener('click', () => {
-				navigate(entry.url)
-			})
-		},
-	)
-
-	if (settings.showNavControls) {
-		document.getElementById('nav-back')?.addEventListener('click', () => {
-			webview.goBack?.()
-		})
-		document.getElementById('nav-forward')?.addEventListener('click', () => {
-			webview.goForward?.()
-		})
-		document.getElementById('nav-reload')?.addEventListener('click', () => {
-			webview.reload?.()
-		})
-	}
 
 	webview.addEventListener('before-input-event', ((event: BeforeInputEvent) => {
 		const {key, type, control, meta, alt} = event.input
@@ -404,11 +411,31 @@ function renderNavbar(
 			webview.goForward()
 		}
 
-		if (mod && key >= '1' && key <= '9') {
-			const index = parseInt(key) - 1
-			if (index < settings.urls.length) {
-				navigate(settings.urls[index].url)
+		if (mod && key >= '1' && key <= '9' && activeSettings) {
+			const index = parseInt(key, 10) - 1
+			if (index < activeSettings.urls.length) {
+				navigate(activeSettings.urls[index].url)
 			}
 		}
 	}) as EventListener)
+
+	window.ipcRenderer.on('webview:go-back', () => {
+		webview.goBack?.()
+	})
+
+	window.ipcRenderer.on('webview:go-forward', () => {
+		webview.goForward?.()
+	})
+
+	window.ipcRenderer.on('settings:updated', async () => {
+		const updatedSettings = (await window.ipcRenderer.invoke(
+			'settings:get',
+		)) as NavbarSettings
+		applyNavbarSettings(updatedSettings, navigate)
+		void injectCustomCss()
+	})
+
+	window.ipcRenderer.on('navigate-to', (_event, url: string) => {
+		currentNavigateUrl?.(url)
+	})
 }

@@ -1,5 +1,10 @@
 import {describe, expect, test} from 'bun:test'
-import {debounce, escapeHtml} from '../src/utils.ts'
+import {
+	debounce,
+	escapeHtml,
+	getFaviconUrl,
+	looksLikeUrl,
+} from '../src/utils.ts'
 
 describe('escapeHtml', () => {
 	test('escapes ampersands', () => {
@@ -75,5 +80,33 @@ describe('debounce', () => {
 		expect(count).toBe(0)
 		await new Promise(r => setTimeout(r, 20))
 		expect(count).toBe(1)
+	})
+})
+
+describe('getFaviconUrl', () => {
+	test('returns favicon URL for valid http/https URLs', () => {
+		expect(getFaviconUrl('https://github.com/involvex')).toBe(
+			'https://www.google.com/s2/favicons?domain=github.com&sz=32',
+		)
+	})
+
+	test('returns empty string for invalid or non-http URLs', () => {
+		expect(getFaviconUrl('')).toBe('')
+		expect(getFaviconUrl('not a url')).toBe('')
+		expect(getFaviconUrl('file:///etc/passwd')).toBe('')
+	})
+})
+
+describe('looksLikeUrl', () => {
+	test('recognizes URLs and domains', () => {
+		expect(looksLikeUrl('https://github.com')).toBe(true)
+		expect(looksLikeUrl('github.com')).toBe(true)
+		expect(looksLikeUrl('localhost:3000/app')).toBe(true)
+	})
+
+	test('rejects plain search phrases', () => {
+		expect(looksLikeUrl('settings')).toBe(false)
+		expect(looksLikeUrl('search cats')).toBe(false)
+		expect(looksLikeUrl('')).toBe(false)
 	})
 })

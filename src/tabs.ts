@@ -1,3 +1,6 @@
+import {CHROME_UA} from './navbar.ts'
+import {escapeHtml} from './utils.ts'
+
 export interface Tab {
 	id: string
 	url: string
@@ -12,14 +15,6 @@ const webviewInstances = new Map<string, WebviewElement>()
 
 function generateTabId(): string {
 	return `tab-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
-}
-
-function escapeHtml(str: string): string {
-	return str
-		.replace(/&/g, '&amp;')
-		.replace(/</g, '&lt;')
-		.replace(/>/g, '&gt;')
-		.replace(/"/g, '&quot;')
 }
 
 export function initTabs(
@@ -64,17 +59,15 @@ function renderTabs(app: HTMLDivElement): void {
 	app.appendChild(contentContainer)
 
 	tabs.forEach(tab => {
-		renderTabButton(tab)
-		renderWebview(tab)
+		tabBarElement?.appendChild(createTabButton(tab))
+		createTabWebview(tab)
 	})
 
 	renderAddTabButton()
 	doSetActiveTab(activeTabId!)
 }
 
-function renderTabButton(tab: Tab): void {
-	if (!tabBarElement) return
-
+function createTabButton(tab: Tab): HTMLElement {
 	const btn = document.createElement('div')
 	btn.className = 'tab-btn'
 	btn.dataset.tabId = tab.id
@@ -95,7 +88,7 @@ function renderTabButton(tab: Tab): void {
 		closeTab(tab.id)
 	})
 
-	tabBarElement!.appendChild(btn)
+	return btn
 }
 
 function renderAddTabButton(): void {
@@ -113,13 +106,15 @@ function renderAddTabButton(): void {
 	tabBarElement.appendChild(addBtn)
 }
 
-function renderWebview(tab: Tab): void {
-	if (!contentContainer) return
+function createTabWebview(tab: Tab): WebviewElement | null {
+	if (!contentContainer) return null
 
 	const webview = document.createElement('webview') as WebviewElement
 	webview.id = `webview-${tab.id}`
 	webview.className = 'tab-webview'
 	webview.setAttribute('src', tab.url)
+	webview.setAttribute('useragent', CHROME_UA)
+	webview.setAttribute('partition', 'persist:octodock')
 	webview.setAttribute('allowpopups', '')
 	webview.style.display = 'none'
 
@@ -136,6 +131,8 @@ function renderWebview(tab: Tab): void {
 			updateTabButton(tab.id)
 		}
 	})
+
+	return webview
 }
 
 function updateTabButton(tabId: string): void {
@@ -170,26 +167,7 @@ export function addTab(url: string, title: string): void {
 	tabs.push(tab)
 
 	const addBtn = tabBarElement?.querySelector('.tab-add-btn')
-
-	const btn = document.createElement('div')
-	btn.className = 'tab-btn'
-	btn.dataset.tabId = tab.id
-
-	btn.innerHTML = `
-		<span class="tab-title">${escapeHtml(title)}</span>
-		<button class="tab-close" title="Close tab">&times;</button>
-	`
-
-	btn.addEventListener('click', e => {
-		if ((e.target as HTMLElement).classList.contains('tab-close')) return
-		doSetActiveTab(tab.id)
-	})
-
-	const closeBtn = btn.querySelector('.tab-close') as HTMLElement
-	closeBtn.addEventListener('click', e => {
-		e.stopPropagation()
-		closeTab(tab.id)
-	})
+	const btn = createTabButton(tab)
 
 	if (addBtn) {
 		tabBarElement?.insertBefore(btn, addBtn)
@@ -197,16 +175,7 @@ export function addTab(url: string, title: string): void {
 		tabBarElement?.appendChild(btn)
 	}
 
-	const webview = document.createElement('webview') as WebviewElement
-	webview.id = `webview-${tab.id}`
-	webview.className = 'tab-webview'
-	webview.setAttribute('src', url)
-	webview.setAttribute('allowpopups', '')
-	webview.style.display = 'none'
-
-	contentContainer?.appendChild(webview)
-	webviewInstances.set(tab.id, webview)
-
+	createTabWebview(tab)
 	doSetActiveTab(tab.id)
 }
 

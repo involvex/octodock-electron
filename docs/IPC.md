@@ -30,11 +30,11 @@ The preload script (`electron/preload.ts`) exposes `ipcRenderer` with `.on()`, `
 
 ### `settings:set`
 
-- **API:** `ipcMain.handle('settings:set', (_event, settings: Settings) => ...)`
+- **API:** `ipcMain.handle('settings:set', (_event, settings: unknown) => ...)`
 - **Calls from renderer:** `await window.ipcRenderer.invoke('settings:set', updatedSettings)`
-- **Returns:** `Settings` (the saved settings object)
-- **Description:** Persists settings to disk (atomic write with backup). Also re-registers the global hotkey and palette shortcut, and updates launch-at-login state.
-- **Side effects:** Calls `saveSettings()`, `registerHotkey()`, `registerPaletteShortcut()`, `updateLaunchAtLogin()`.
+- **Returns:** `Settings` (the sanitized, saved settings object)
+- **Description:** Sanitizes and persists settings to disk (atomic write with backup). Re-registers global hotkeys, updates launch-at-login state, rebuilds the tray menu, and broadcasts `settings:updated` to the renderer.
+- **Side effects:** Calls `sanitizeSettings()`, `saveSettings()`, `registerHotkey()`, `registerAlwaysOnTopHotkey()`, `updateLaunchAtLogin()`, `buildTrayMenu()`, `broadcastSettingsUpdated()`.
 - **Defined in:** `electron/main.ts`
 
 ### `settings:validate-url`
@@ -49,9 +49,17 @@ The preload script (`electron/preload.ts`) exposes `ipcRenderer` with `.on()`, `
 
 - **API:** `ipcMain.handle('settings:validate-hotkey', (_event, hotkey: string): boolean => ...)`
 - **Calls from renderer:** `await window.ipcRenderer.invoke('settings:validate-hotkey', hotkeyString)`
-- **Returns:** `boolean` — `true` if the accelerator is valid and not already registered
+- **Returns:** `boolean` — `true` if the accelerator is valid and available (or matches the currently registered OctoDock global hotkey)
 - **Description:** Attempts to register and immediately unregister the given hotkey with `globalShortcut`. Returns `true` if registration succeeded (valid format and not already in use), `false` otherwise.
 - **Defined in:** `electron/main.ts`
+
+### `settings:validate-local-shortcut`
+
+- **API:** `ipcMain.handle('settings:validate-local-shortcut', (_event, shortcut: string): boolean => ...)`
+- **Calls from renderer:** `await window.ipcRenderer.invoke('settings:validate-local-shortcut', shortcutString)`
+- **Returns:** `boolean` — `true` if the accelerator syntax is valid for an app-focused shortcut (requires a modifier or function key)
+- **Description:** Validates local shortcut syntax without registering an OS-wide global shortcut. Used for the command palette shortcut.
+- **Defined in:** `electron/main.ts` (delegates to `isValidAccelerator()` in `electron/settings-utils.ts`)
 
 ### `settings:get-last-url`
 
@@ -95,8 +103,8 @@ The preload script (`electron/preload.ts`) exposes `ipcRenderer` with `.on()`, `
 - **API:** `ipcMain.on('settings:updated', () => ...)`
 - **Calls from renderer:** `window.ipcRenderer.send('settings:updated')`
 - **Returns:** `void`
-- **Description:** A broadcast event fired by the renderer after saving settings. The main process uses this to re-read settings from disk, re-register hotkeys and shortcuts, and rebuild the tray context menu.
-- **Side effects:** Calls `registerHotkey()`, `registerPaletteShortcut()`, `updateLaunchAtLogin()`, `buildTrayMenu()`.
+- **Description:** A broadcast event fired when settings change. The main process re-reads settings from disk, re-registers global hotkeys, updates launch-at-login, and rebuilds the tray context menu.
+- **Side effects:** Calls `registerHotkey()`, `registerAlwaysOnTopHotkey()`, `updateLaunchAtLogin()`, `buildTrayMenu()`.
 - **Defined in:** `electron/main.ts`
 
 ### `settings:toggle-always-on-top`
@@ -104,8 +112,8 @@ The preload script (`electron/preload.ts`) exposes `ipcRenderer` with `.on()`, `
 - **API:** `ipcMain.on('settings:toggle-always-on-top', () => ...)`
 - **Calls from renderer:** `window.ipcRenderer.send('settings:toggle-always-on-top')`
 - **Returns:** `void`
-- **Description:** Toggles the window's `alwaysOnTop` flag, persists the change, and rebuilds the tray menu to update the checkbox label. Used by the command palette's "Toggle Always on Top" command and the tray menu item.
-- **Side effects:** Calls `win.setAlwaysOnTop()`, `saveSettings()`, `buildTrayMenu()`.
+- **Description:** Toggles the window's `alwaysOnTop` flag, persists the change, rebuilds the tray menu, and broadcasts `settings:updated` so the navbar pin button stays in sync.
+- **Side effects:** Calls `applyAlwaysOnTop()` (`win.setAlwaysOnTop()`, `saveSettings()`, `buildTrayMenu()`, `broadcastSettingsUpdated()`).
 - **Defined in:** `electron/main.ts`
 
 ### `webview:url-changed`
@@ -144,8 +152,8 @@ The preload script (`electron/preload.ts`) exposes `ipcRenderer` with `.on()`, `
 - **Source (main):** `win?.webContents.send('palette:toggle')`
 - **Listened in renderer:** `window.ipcRenderer.on('palette:toggle', () => togglePalette())`
 - **Data payload:** None
-- **Description:** Sent by the global shortcut handler when the user presses the palette shortcut. Triggers opening (or closing) the command palette UI in the renderer.
-- **Source file:** `electron/main.ts` → `registerPaletteShortcut()`
+- **Description:** Sent by the focused-window `before-input-event` handler (covering both the renderer and embedded `<webview>` guests) when the user presses `paletteShortcut` while OctoDock is focused. Triggers opening or closing the command palette UI in the renderer.
+- **Source file:** `electron/main.ts` → `handleLocalShortcut()`
 - **Target file:** `src/command-palette.ts` → `initCommandPalette()`
 
 ### `settings:toggle`
@@ -179,23 +187,24 @@ The preload script (`electron/preload.ts`) exposes `ipcRenderer` with `.on()`, `
 
 ## Channel Registry
 
-| Channel                         | Type   | Direction    | Payload / Return        |
-| ------------------------------- | ------ | ------------ | ----------------------- |
-| `settings:get`                  | handle | R → M        | → `Settings`            |
-| `settings:set`                  | handle | R → M        | `Settings` → `Settings` |
-| `settings:validate-url`         | handle | R → M        | `string` → `string`     |
-| `settings:validate-hotkey`      | handle | R → M        | `string` → `boolean`    |
-| `settings:get-last-url`         | handle | R → M        | → `string`              |
-| `url:build-search`              | handle | R → M        | `string` → `string`     |
-| `settings:updated`              | on     | R → M (send) | (none)                  |
-| `settings:toggle-always-on-top` | on     | R → M (send) | (none)                  |
-| `webview:url-changed`           | on     | R → M (send) | `string`                |
-| `webview:go-back`               | send   | M → R        | (none)                  |
-| `webview:go-forward`            | send   | M → R        | (none)                  |
-| `palette:toggle`                | send   | M → R        | (none)                  |
-| `settings:toggle`               | send   | M → R        | (none)                  |
-| `navigate-to`                   | send   | M → R        | `string`                |
-| `main-process-message`          | send   | M → R        | `string`                |
+| Channel                            | Type   | Direction    | Payload / Return        |
+| ---------------------------------- | ------ | ------------ | ----------------------- |
+| `settings:get`                     | handle | R → M        | → `Settings`            |
+| `settings:set`                     | handle | R → M        | `Settings` → `Settings` |
+| `settings:validate-url`            | handle | R → M        | `string` → `string`     |
+| `settings:validate-hotkey`         | handle | R → M        | `string` → `boolean`    |
+| `settings:validate-local-shortcut` | handle | R → M        | `string` → `boolean`    |
+| `settings:get-last-url`            | handle | R → M        | → `string`              |
+| `url:build-search`                 | handle | R → M        | `string` → `string`     |
+| `settings:updated`                 | on     | R → M (send) | (none)                  |
+| `settings:toggle-always-on-top`    | on     | R → M (send) | (none)                  |
+| `webview:url-changed`              | on     | R → M (send) | `string`                |
+| `webview:go-back`                  | send   | M → R        | (none)                  |
+| `webview:go-forward`               | send   | M → R        | (none)                  |
+| `palette:toggle`                   | send   | M → R        | (none)                  |
+| `settings:toggle`                  | send   | M → R        | (none)                  |
+| `navigate-to`                      | send   | M → R        | `string`                |
+| `main-process-message`             | send   | M → R        | `string`                |
 
 **Legend:** R = Renderer, M = Main
 
