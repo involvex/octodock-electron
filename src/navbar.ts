@@ -196,6 +196,18 @@ function renderNavbar(
 	webview.addEventListener('did-finish-load', () => {
 		const url = webview.getURL()
 		console.log('Webview finished loading:', url)
+		// Diagnostic: report what Google (or any page) actually sees in the
+		// guest's main world — proves whether the preload spoof is active.
+		if (/google\.com/.test(url)) {
+			webview
+				.executeJavaScript(
+					`(() => ({spoof: !!window.__octodockSpoof, ua: navigator.userAgent, brands: navigator.userAgentData ? JSON.stringify(navigator.userAgentData.brands) : 'missing', webdriver: navigator.webdriver, plugins: navigator.plugins ? navigator.plugins.length : -1, pdf: !!navigator.pdfViewerEnabled, chrome: typeof window.chrome}))()`,
+				)
+				.then(fingerprint => {
+					console.log('[octodock] guest fingerprint:', fingerprint)
+				})
+				.catch(() => {})
+		}
 		if (errorOverlay) errorOverlay.setAttribute('hidden', '')
 		if (addressBar) addressBar.value = url
 		window.ipcRenderer.send('webview:url-changed', url)

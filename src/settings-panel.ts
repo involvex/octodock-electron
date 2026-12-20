@@ -254,6 +254,17 @@ async function renderPanel(): Promise<void> {
 			<button id="settings-check-updates" type="button" class="settings-backup-btn">Check for updates</button>
 		</div>
 		<div class="settings-panel__section">
+			<h3>Google Session</h3>
+			<div class="settings-backup-row">
+				<button id="settings-import-chrome" type="button" class="settings-backup-btn">Import from Chrome</button>
+			</div>
+			<p class="settings-hint">Copy your logged-in Google session (Keep, Gmail, Drive) from desktop Chrome into OctoDock. Chrome stays untouched — its cookie store is only read. On recent Chrome versions automatic import is blocked by app-bound encryption — use the manual paste below instead.</p>
+			<textarea id="settings-cookie-text" class="settings-custom-css" rows="4" placeholder='Paste a Cookie-Editor export here (JSON array or name=value; …)' spellcheck="false"></textarea>
+			<div class="settings-backup-row">
+				<button id="settings-import-cookie-text" type="button" class="settings-backup-btn">Import pasted cookies</button>
+			</div>
+		</div>
+		<div class="settings-panel__section">
 			<h3>Backup</h3>
 			<div class="settings-backup-row">
 				<button id="settings-export" type="button" class="settings-backup-btn">Export Settings</button>
@@ -509,6 +520,65 @@ async function renderPanel(): Promise<void> {
 				renderPanel()
 			} else {
 				showToast('Import failed or canceled')
+			}
+		})
+
+	document
+		.getElementById('settings-import-chrome')
+		?.addEventListener('click', async () => {
+			const button = document.getElementById(
+				'settings-import-chrome',
+			) as HTMLButtonElement | null
+			button?.setAttribute('disabled', '')
+			showToast('Reading Chrome cookies…')
+			try {
+				const result = (await window.ipcRenderer.invoke(
+					'cookies:import-chrome-google',
+				)) as {
+					ok?: boolean
+					imported?: number
+					error?: string
+				} | null
+				if (result?.ok) {
+					showToast(
+						`Imported ${result.imported ?? 0} Google cookies — open Keep or Gmail`,
+					)
+				} else {
+					showToast(`Chrome import failed: ${result?.error ?? 'unknown error'}`)
+				}
+			} catch {
+				showToast('Chrome import failed')
+			} finally {
+				button?.removeAttribute('disabled')
+			}
+		})
+
+	document
+		.getElementById('settings-import-cookie-text')
+		?.addEventListener('click', async () => {
+			const area = document.getElementById(
+				'settings-cookie-text',
+			) as HTMLTextAreaElement | null
+			const text = area?.value.trim() ?? ''
+			if (!text) {
+				showToast('Paste a Cookie-Editor export first')
+				return
+			}
+			try {
+				const result = (await window.ipcRenderer.invoke(
+					'cookies:import-text',
+					text,
+				)) as {ok?: boolean; imported?: number; error?: string} | null
+				if (result?.ok) {
+					showToast(
+						`Imported ${result.imported ?? 0} cookies — open Keep or Gmail`,
+					)
+					if (area) area.value = ''
+				} else {
+					showToast(`Cookie import failed: ${result?.error ?? 'unknown error'}`)
+				}
+			} catch {
+				showToast('Cookie import failed')
 			}
 		})
 

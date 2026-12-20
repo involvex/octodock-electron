@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import {createRequire} from 'node:module'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {importChromeGoogleCookies, importCookieText} from './cookie-import.ts'
 import {
 	buildSearchUrl,
 	getSettings,
@@ -46,6 +47,90 @@ export const RENDERER_DIST = path.join(process.env.APP_ROOT, 'dist')
 process.env.VITE_PUBLIC = VITE_DEV_SERVER_URL
 	? path.join(process.env.APP_ROOT, 'public')
 	: RENDERER_DIST
+
+// Google (accounts.google.com) blocks sign-ins from embedded browsers when it
+// detects Electron via the User-Agent or Client Hints (`Sec-CH-UA` leaking
+// `Electron/...`). WhatsApp-style UA spoofing on the `<webview>` attribute
+// alone is not enough — the network headers must be spoofed too.
+function getChromeUserAgent(): string {
+	const chromeVersion = process.versions.chrome ?? '144.0.0.0'
+	return `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chromeVersion} Safari/537.36`
+}
+
+function getChromeFullVersion(): string {
+	return process.versions.chrome ?? '144.0.0.0'
+}
+
+function getChromeSecChUa(): string {
+	const major = getChromeFullVersion().split('.')[0]
+	return `"Chromium";v="${major}", "Google Chrome";v="${major}", "Not-A.Brand";v="99"`
+}
+
+function getChromeSecChUaFullVersionList(): string {
+	const full = getChromeFullVersion()
+	return `"Chromium";v="${full}", "Google Chrome";v="${full}", "Not-A.Brand";v="99.0.0.0"`
+}
+
+const CHROME_UA = getChromeUserAgent()
+const CHROME_SEC_CH_UA = getChromeSecChUa()
+const CHROME_SEC_CH_UA_FULL = getChromeSecChUaFullVersionList()
+
+const WEBVIEW_PRELOAD = path.join(process.env.VITE_PUBLIC, 'webview-preload.js')
+
+// Forces a <webview> guest to look like plain Chrome, both on the network
+// (User-Agent is set by the caller) and in page JS (preload script).
+// The preload must run in the page's main world to be visible to site
+// scripts, so context isolation is off for guests — but the guest stays
+// sandboxed with Node integration disabled, keeping untrusted pages away
+// from privileged APIs.
+function applyWebviewSpoof(
+	webPreferences: Electron.WebPreferences,
+	params: {userAgent?: string},
+): void {
+	params.userAgent = CHROME_UA
+	webPreferences.preload = WEBVIEW_PRELOAD
+	webPreferences.contextIsolation = false
+	webPreferences.sandbox = true
+	webPreferences.nodeIntegration = false
+}
+
+const hookedSessions = new Set<string>()
+
+function spoofChromeHeaders(session: Electron.Session, key: string): void {
+	if (hookedSessions.has(key)) return
+	hookedSessions.add(key)
+	// Client Hints are the main Electron leak Google checks. Spoofing only
+	// `Sec-CH-UA` is not enough: after the server opts in via `Accept-CH`,
+	// Chromium also sends high-entropy hints (`Sec-CH-UA-Full-Version-List`,
+	// `-Arch`, `-Model`, ...) whose brand lists still contain the embedder
+	// brand. Override the whole hint set, dropping originals first
+	// (case-insensitively) to avoid duplicate headers in mixed case.
+	const overrides: Record<string, string> = {
+		'User-Agent': CHROME_UA,
+		'Sec-CH-UA': CHROME_SEC_CH_UA,
+		'Sec-CH-UA-Mobile': '?0',
+		'Sec-CH-UA-Platform': '"Windows"',
+		'Sec-CH-UA-Arch': '"x86"',
+		'Sec-CH-UA-Bitness': '"64"',
+		'Sec-CH-UA-Model': '""',
+		'Sec-CH-UA-Platform-Version': '"15.0.0"',
+		'Sec-CH-UA-Full-Version-List': CHROME_SEC_CH_UA_FULL,
+		'Sec-CH-UA-WoW64': '?0',
+		'Sec-CH-UA-Form-Factors': '"Desktop"',
+	}
+	const overrideKeys = new Set(Object.keys(overrides).map(k => k.toLowerCase()))
+	session.webRequest.onBeforeSendHeaders((details, callback) => {
+		const original = details.requestHeaders as Record<string, string>
+		const headers: Record<string, string> = {}
+		for (const [name, value] of Object.entries(original)) {
+			if (!overrideKeys.has(name.toLowerCase())) {
+				headers[name] = value
+			}
+		}
+		Object.assign(headers, overrides)
+		callback({requestHeaders: headers})
+	})
+}
 
 let win: BrowserWindow | null
 let tray: Tray | null
@@ -137,6 +222,17 @@ function createWindow() {
 	win.setBounds(settings.windowBounds)
 	win.setAlwaysOnTop(settings.alwaysOnTop)
 	win.setOpacity(settings.opacity)
+
+	// Enforce the clean Chrome UA on every attached <webview> guest, so the
+	// renderer can't accidentally fall back to the default Electron UA.
+	// Enforce the Chrome masquerade on every attached <webview> guest, so a
+	// Google popup or a re-created guest can't fall back to Electron defaults.
+	win.webContents.on(
+		'will-attach-webview',
+		(_event, webPreferences, params) => {
+			applyWebviewSpoof(webPreferences, params as {userAgent?: string})
+		},
+	)
 
 	if (!settings.startMinimized) {
 		win.show()
@@ -275,7 +371,30 @@ app.on('activate', () => {
 	}
 })
 
+// Spoof headers as soon as any webview session is created (covers the
+// `persist:octodock` partition used by the <webview>).
+app.on('web-contents-created', (_event, contents) => {
+	if (contents.getType() === 'webview') {
+		contents.setUserAgent(CHROME_UA)
+		spoofChromeHeaders(
+			contents.session,
+			contents.session.storagePath || 'webview',
+		)
+	}
+})
+
 app.whenReady().then(() => {
+	// Also hook the persistent partition directly so headers are spoofed even
+	// before the first webview guest attaches.
+	try {
+		const {session} = require('electron') as typeof import('electron')
+		spoofChromeHeaders(
+			session.fromPartition('persist:octodock'),
+			'persist:octodock',
+		)
+	} catch {
+		// Non-fatal: the web-contents-created hook above still covers guests.
+	}
 	const settings = getSettings()
 	registerHotkey(settings.hotkey)
 	registerPaletteShortcut(settings.paletteShortcut || 'CmdOrCtrl+Shift+P')
@@ -425,6 +544,14 @@ app.whenReady().then(() => {
 		}
 	})
 
+	ipcMain.handle('cookies:import-chrome-google', async () => {
+		return importChromeGoogleCookies()
+	})
+
+	ipcMain.handle('cookies:import-text', async (_event, text: unknown) => {
+		return importCookieText(typeof text === 'string' ? text : '')
+	})
+
 	ipcMain.on('settings:set-tray-icon', (_event, iconPath: string) => {
 		if (!tray) return
 		if (iconPath && fs.existsSync(iconPath)) {
@@ -450,41 +577,6 @@ app.whenReady().then(() => {
 			},
 		)
 	})
-})
-
-ipcMain.handle('settings:open-file', async (_event, options) => {
-	const result = await dialog.showOpenDialog(
-		win!,
-		options as Electron.OpenDialogOptions,
-	)
-	if (result.canceled || !result.filePaths.length) return null
-	return result.filePaths[0]
-})
-
-ipcMain.on('settings:set-tray-icon', (_event, iconPath: string) => {
-	if (!tray) return
-	if (iconPath && fs.existsSync(iconPath)) {
-		const icon = nativeImage.createFromPath(iconPath)
-		tray.setImage(icon)
-	} else {
-		const defaultIcon = nativeImage.createFromPath(
-			path.join(process.env.VITE_PUBLIC, 'icon.ico'),
-		)
-		tray.setImage(defaultIcon)
-	}
-})
-
-ipcMain.on('settings:set-csp', (_event, cspHeader: string) => {
-	if (!win || !cspHeader.trim()) return
-	win.webContents.session.webRequest.onHeadersReceived(
-		{urls: ['*://*/*']},
-		(details, callback) => {
-			if (details.responseHeaders) {
-				details.responseHeaders['Content-Security-Policy'] = [cspHeader]
-			}
-			callback({responseHeaders: details.responseHeaders})
-		},
-	)
 })
 
 app.on('will-quit', () => {
