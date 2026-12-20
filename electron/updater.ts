@@ -1,7 +1,7 @@
 import type {UpdateInfo} from 'builder-util-runtime'
 import type {BrowserWindow} from 'electron'
-import {getSettings} from './settings.ts'
 import {createRequire} from 'node:module'
+import {getSettings} from './settings.ts'
 
 const require = createRequire(import.meta.url)
 const {app, dialog} = require('electron') as typeof import('electron')

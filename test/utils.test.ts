@@ -1,5 +1,5 @@
-import {debounce, escapeHtml} from '../src/utils.ts'
 import {describe, expect, test} from 'bun:test'
+import {debounce, escapeHtml} from '../src/utils.ts'
 
 describe('escapeHtml', () => {
 	test('escapes ampersands', () => {

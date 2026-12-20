@@ -1,5 +1,5 @@
-import {buildSearchUrl, validateUrl} from '../electron/settings-utils.ts'
 import {describe, expect, test} from 'bun:test'
+import {buildSearchUrl, validateUrl} from '../electron/settings-utils.ts'
 
 describe('validateUrl', () => {
 	test('adds https:// prefix when missing', () => {

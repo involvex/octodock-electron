@@ -1,17 +1,17 @@
+import type {BrowserWindow, Event, Tray} from 'electron'
+import fs from 'node:fs'
+import {createRequire} from 'node:module'
+import path from 'node:path'
+import {fileURLToPath} from 'node:url'
 import {
+	buildSearchUrl,
 	getSettings,
+	sanitizeSettings,
 	saveSettings,
 	validateUrl,
-	buildSearchUrl,
-	sanitizeSettings,
 	type Settings,
 } from './settings.ts'
-import {initAutoUpdater, checkForUpdates} from './updater.ts'
-import type {BrowserWindow, Tray, Event} from 'electron'
-import {createRequire} from 'node:module'
-import {fileURLToPath} from 'node:url'
-import path from 'node:path'
-import fs from 'node:fs'
+import {checkForUpdates, initAutoUpdater} from './updater.ts'
 
 const require = createRequire(import.meta.url)
 const {
@@ -57,7 +57,6 @@ let forceQuitting = false
 function updateLaunchAtLogin(enabled: boolean): void {
 	app.setLoginItemSettings({
 		openAtLogin: enabled,
-		openAsHidden: enabled,
 	})
 }
 

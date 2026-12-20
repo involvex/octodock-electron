@@ -1,8 +1,8 @@
 import {initCommandPalette} from './command-palette.ts'
-import {initSettingsPanel} from './settings-panel.ts'
-import {initTabs, setActiveTabUrl} from './tabs.ts'
 import {initNavbar} from './navbar.ts'
+import {initSettingsPanel} from './settings-panel.ts'
 import './style.css'
+import {initTabs, setActiveTabUrl} from './tabs.ts'
 
 await initNavbar()
 

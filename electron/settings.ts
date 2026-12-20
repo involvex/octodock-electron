@@ -1,8 +1,8 @@
-import {buildSearchUrl, validateUrl} from './settings-utils.ts'
-import type {SearchEngine} from './settings-utils.ts'
-import path from 'node:path'
 import {app} from 'electron'
 import fs from 'node:fs'
+import path from 'node:path'
+import type {SearchEngine} from './settings-utils.ts'
+import {buildSearchUrl, validateUrl} from './settings-utils.ts'
 
 export type {SearchEngine, SearchProvider} from './settings-utils.ts'
 export {buildSearchUrl, validateUrl}

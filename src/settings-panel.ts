@@ -1,4 +1,4 @@
-import {escapeHtml, debounce} from './utils.ts'
+import {debounce, escapeHtml} from './utils.ts'
 
 let panelVisible = false
 let panelElement: HTMLElement | null = null
