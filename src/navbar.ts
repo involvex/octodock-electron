@@ -25,6 +25,25 @@ function getFaviconUrl(pageUrl: string): string {
 
 let currentNavigateUrl: ((url: string) => void) | null = null
 
+// WhatsApp Web (and similar UA-sniffing sites) reject Electron's default
+// webview User-Agent (contains `Electron/...`), showing an
+// "update Chrome to version 100+" page even though our Chromium is newer.
+// Spoof a plain Chrome UA so these sites treat the webview as Chrome.
+function getChromeUserAgent(): string {
+	const fallback =
+		'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/144.0.0.0 Safari/537.36'
+	try {
+		const match = navigator.userAgent.match(/Chrome\/(\S+)/)
+		if (!match) return fallback
+		const chromeVersion = match[1].split(' ')[0]
+		return `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chromeVersion} Safari/537.36`
+	} catch {
+		return fallback
+	}
+}
+
+const CHROME_UA = getChromeUserAgent()
+
 export const initNavbar = async () => {
 	const app = document.querySelector<HTMLDivElement>('#app')!
 	const settings = await window.ipcRenderer.invoke('settings:get')
@@ -122,6 +141,8 @@ function renderNavbar(
 				<webview
 					id="content-view"
 					src="${initialUrl}"
+					useragent="${CHROME_UA}"
+					partition="persist:octodock"
 					allowpopups
 				></webview>
 			</main>
@@ -284,6 +305,9 @@ function renderNavbar(
 					}
 				})
 				.catch(() => {})
+		}
+		if (webview.getAttribute('useragent') !== CHROME_UA) {
+			webview.setAttribute('useragent', CHROME_UA)
 		}
 		webview.setAttribute('src', url)
 		const savedZoom = settings.zoomLevels[url]
