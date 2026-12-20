@@ -59,7 +59,8 @@ var c = {
 	navigateAllowlist: !1,
 	cspHeader: "",
 	customTrayIcon: "",
-	alwaysOnTopHotkey: ""
+	alwaysOnTopHotkey: "",
+	autoCheckUpdates: !0
 };
 function l() {
 	return t.join(n.getPath("userData"), "settings.json");
@@ -102,7 +103,8 @@ function u() {
 			navigateAllowlist: n.navigateAllowlist ?? c.navigateAllowlist,
 			cspHeader: n.cspHeader ?? c.cspHeader,
 			customTrayIcon: n.customTrayIcon ?? c.customTrayIcon,
-			alwaysOnTopHotkey: n.alwaysOnTopHotkey ?? c.alwaysOnTopHotkey
+			alwaysOnTopHotkey: n.alwaysOnTopHotkey ?? c.alwaysOnTopHotkey,
+			autoCheckUpdates: n.autoCheckUpdates ?? c.autoCheckUpdates
 		};
 	} catch {
 		return c;
@@ -150,81 +152,168 @@ function f(e) {
 		navigateAllowlist: t.navigateAllowlist ?? c.navigateAllowlist,
 		cspHeader: t.cspHeader ?? c.cspHeader,
 		customTrayIcon: t.customTrayIcon ?? c.customTrayIcon,
-		alwaysOnTopHotkey: t.alwaysOnTopHotkey ?? c.alwaysOnTopHotkey
+		alwaysOnTopHotkey: t.alwaysOnTopHotkey ?? c.alwaysOnTopHotkey,
+		autoCheckUpdates: t.autoCheckUpdates ?? c.autoCheckUpdates
 	};
 }
 //#endregion
+//#region electron/updater.ts
+var p = e(import.meta.url), { app: m, dialog: h } = p("electron"), { autoUpdater: g, NsisUpdater: _ } = p("electron-updater"), v = !1, y = !1, b = !0, x = () => null, S = () => {};
+async function C(e) {
+	let t = x();
+	return t ? h.showMessageBox(t, e) : h.showMessageBox(e);
+}
+function w() {
+	v || (v = !0, g.autoDownload = !1, g.autoInstallOnAppQuit = !0, g instanceof _ && (g.verifyUpdateCodeSignature = async () => null), g.on("error", (e) => {
+		y = !1, console.error("[updater]", e), b || C({
+			type: "error",
+			title: "Update Error",
+			message: "Could not check for updates.",
+			detail: e.message
+		});
+	}), g.on("update-available", (e) => {
+		y = !1, T(e);
+	}), g.on("update-not-available", () => {
+		y = !1, b || C({
+			type: "info",
+			title: "No Updates",
+			message: "You are running the latest version of OctoDock."
+		});
+	}), g.on("update-downloaded", (e) => {
+		E(e);
+	}));
+}
+async function T(e) {
+	if ((await C({
+		type: "info",
+		title: "Update Available",
+		message: `OctoDock ${e.version} is available.`,
+		detail: "Download and install this update?",
+		buttons: ["Download", "Later"],
+		defaultId: 0,
+		cancelId: 1
+	})).response === 0) try {
+		await g.downloadUpdate();
+	} catch (e) {
+		console.error("[updater] download failed", e), C({
+			type: "error",
+			title: "Download Failed",
+			message: "Could not download the update.",
+			detail: e instanceof Error ? e.message : String(e)
+		});
+	}
+}
+async function E(e) {
+	(await C({
+		type: "info",
+		title: "Update Ready",
+		message: `OctoDock ${e.version} has been downloaded.`,
+		detail: "Restart now to install the update?",
+		buttons: ["Restart", "Later"],
+		defaultId: 0,
+		cancelId: 1
+	})).response === 0 && (S(), g.quitAndInstall(!1, !0));
+}
+async function D(e) {
+	if (!m.isPackaged) {
+		e?.silent || C({
+			type: "info",
+			title: "Updates",
+			message: "Update checks are only available in packaged builds."
+		});
+		return;
+	}
+	if (w(), !y) {
+		y = !0, b = e?.silent ?? !1;
+		try {
+			await g.checkForUpdates();
+		} catch (e) {
+			y = !1, console.error("[updater] check failed", e), b || C({
+				type: "error",
+				title: "Update Error",
+				message: "Could not check for updates.",
+				detail: e instanceof Error ? e.message : String(e)
+			});
+		}
+	}
+}
+function O(e, t) {
+	x = e, S = t, m.isPackaged && (w(), u().autoCheckUpdates && setTimeout(() => {
+		D({ silent: !0 });
+	}, 5e3));
+}
+//#endregion
 //#region electron/main.ts
-var { app: p, BrowserWindow: m, Tray: h, Menu: g, nativeImage: _, globalShortcut: v, ipcMain: y, dialog: b } = e(import.meta.url)("electron"), x = t.dirname(i(import.meta.url));
-process.env.APP_ROOT = t.join(x, "..");
-var S = process.env.VITE_DEV_SERVER_URL, C = t.join(process.env.APP_ROOT, "dist-electron"), w = t.join(process.env.APP_ROOT, "dist");
-process.env.VITE_PUBLIC = S ? t.join(process.env.APP_ROOT, "public") : w;
-var T, E, D, O, k, A = !1;
-function j(e) {
-	p.setLoginItemSettings({
+var { app: k, BrowserWindow: A, Tray: j, Menu: M, nativeImage: N, globalShortcut: P, ipcMain: F, dialog: I } = e(import.meta.url)("electron"), L = t.dirname(i(import.meta.url));
+process.env.APP_ROOT = t.join(L, "..");
+var R = process.env.VITE_DEV_SERVER_URL, z = t.join(process.env.APP_ROOT, "dist-electron"), B = t.join(process.env.APP_ROOT, "dist");
+process.env.VITE_PUBLIC = R ? t.join(process.env.APP_ROOT, "public") : B;
+var V, H, U, W, G, K = !1;
+function q(e) {
+	k.setLoginItemSettings({
 		openAtLogin: e,
 		openAsHidden: e
 	});
 }
-function M(e) {
-	D && v.unregister(D), v.register(e, () => {
-		T && (T.isVisible() ? T.hide() : T.show());
-	}) ? D = e : console.error("Failed to register global shortcut", e);
+function J(e) {
+	U && P.unregister(U), P.register(e, () => {
+		V && (V.isVisible() ? V.hide() : V.show());
+	}) ? U = e : console.error("Failed to register global shortcut", e);
 }
-function N(e) {
-	O && v.unregister(O), e.trim() && (v.register(e, () => {
-		T && (T.isVisible() || T.show(), T.webContents.send("palette:toggle"));
-	}) ? O = e : console.error("Failed to register palette shortcut", e));
+function Y(e) {
+	W && P.unregister(W), e.trim() && (P.register(e, () => {
+		V && (V.isVisible() || V.show(), V.webContents.send("palette:toggle"));
+	}) ? W = e : console.error("Failed to register palette shortcut", e));
 }
-function P(e) {
-	if (k && v.unregister(k), !e.trim()) {
-		k = "";
+function X(e) {
+	if (G && P.unregister(G), !e.trim()) {
+		G = "";
 		return;
 	}
-	v.register(e, () => {
-		if (!T) return;
+	P.register(e, () => {
+		if (!V) return;
 		let e = u(), t = !e.alwaysOnTop;
-		T.setAlwaysOnTop(t), d({
+		V.setAlwaysOnTop(t), d({
 			...e,
 			alwaysOnTop: t
-		}), I();
-	}) ? k = e : (console.error("Failed to register always-on-top hotkey", e), k = "");
+		}), Q();
+	}) ? G = e : (console.error("Failed to register always-on-top hotkey", e), G = "");
 }
-function F() {
+function Z() {
 	let e = u();
-	D = e.hotkey, T = new m({
+	U = e.hotkey, V = new A({
 		icon: t.join(process.env.VITE_PUBLIC, "icon.ico"),
 		autoHideMenuBar: !0,
 		show: !1,
 		webPreferences: {
-			preload: t.join(x, "preload.mjs"),
+			preload: t.join(L, "preload.mjs"),
 			webviewTag: !0
 		}
-	}), T.setBounds(e.windowBounds), T.setAlwaysOnTop(e.alwaysOnTop), T.setOpacity(e.opacity), e.startMinimized || T.show(), T.on("close", (t) => {
-		let n = T?.getBounds() ?? e.windowBounds, r = u();
+	}), V.setBounds(e.windowBounds), V.setAlwaysOnTop(e.alwaysOnTop), V.setOpacity(e.opacity), e.startMinimized || V.show(), V.on("close", (t) => {
+		let n = V?.getBounds() ?? e.windowBounds, r = u();
 		d({
 			...r,
 			windowBounds: n
-		}), !A && r.minimizeToTray && (t.preventDefault(), T?.hide());
-	}), T.webContents.on("before-input-event", (e, t) => {
+		}), !K && r.minimizeToTray && (t.preventDefault(), V?.hide());
+	}), V.webContents.on("before-input-event", (e, t) => {
 		let n = t;
-		n.type === "mouseDown" && n.button === 3 ? T?.webContents.send("webview:go-back") : n.type === "mouseDown" && n.button === 4 && T?.webContents.send("webview:go-forward");
-	}), T.webContents.on("did-finish-load", () => {
-		T?.webContents.send("main-process-message", (/* @__PURE__ */ new Date()).toLocaleString()), S && T?.webContents.openDevTools();
-	}), S ? T.loadURL(S) : T.loadFile(t.join(w, "index.html"));
+		n.type === "mouseDown" && n.button === 3 ? V?.webContents.send("webview:go-back") : n.type === "mouseDown" && n.button === 4 && V?.webContents.send("webview:go-forward");
+	}), V.webContents.on("did-finish-load", () => {
+		V?.webContents.send("main-process-message", (/* @__PURE__ */ new Date()).toLocaleString()), R && V?.webContents.openDevTools();
+	}), R ? V.loadURL(R) : V.loadFile(t.join(B, "index.html"));
 }
-function I() {
+function Q() {
 	let e = u(), t = [
 		{
 			label: "Settings",
 			click: () => {
-				T?.webContents.send("settings:toggle");
+				V?.webContents.send("settings:toggle");
 			}
 		},
 		{
 			label: "Show",
 			click: () => {
-				T?.show();
+				V?.show();
 			}
 		},
 		{ type: "separator" },
@@ -232,10 +321,10 @@ function I() {
 			label: `${e.alwaysOnTop ? "✓ " : ""}Always on Top`,
 			click: () => {
 				let e = u(), t = !e.alwaysOnTop;
-				T?.setAlwaysOnTop(t), d({
+				V?.setAlwaysOnTop(t), d({
 					...e,
 					alwaysOnTop: t
-				}), I();
+				}), Q();
 			}
 		}
 	];
@@ -245,59 +334,68 @@ function I() {
 			t.push({
 				label: e.name || e.url,
 				click: () => {
-					T?.show(), T?.webContents.send("navigate-to", e.url);
+					V?.show(), V?.webContents.send("navigate-to", e.url);
 				}
 			});
 		}), t.push({ type: "separator" }));
 	}
-	t.push({
+	t.push({ type: "separator" }, {
+		label: "Check for Updates",
+		click: () => {
+			D({ silent: !1 });
+		}
+	}, {
 		label: "Quit",
 		click: () => {
-			A = !0, p.quit();
+			K = !0, k.quit();
 		}
 	});
-	let n = g.buildFromTemplate(t);
-	E?.setContextMenu(n);
+	let n = M.buildFromTemplate(t);
+	H?.setContextMenu(n);
 }
-function L() {
+function $() {
 	let e = t.join(process.env.VITE_PUBLIC, "icon.ico");
-	E = new h(_.createFromPath(e)), E.setToolTip("OctoDock"), I(), E.on("click", () => {
-		T?.show();
+	H = new j(N.createFromPath(e)), H.setToolTip("OctoDock"), Q(), H.on("click", () => {
+		V?.show();
 	});
 }
-p.on("window-all-closed", () => {
-	process.platform !== "darwin" && (p.quit(), T = null);
-}), p.on("activate", () => {
-	m.getAllWindows().length === 0 && F();
-}), p.whenReady().then(() => {
+k.on("window-all-closed", () => {
+	process.platform !== "darwin" && (k.quit(), V = null);
+}), k.on("activate", () => {
+	A.getAllWindows().length === 0 && Z();
+}), k.whenReady().then(() => {
 	let e = u();
-	M(e.hotkey), N(e.paletteShortcut || "CmdOrCtrl+Shift+P"), P(e.alwaysOnTopHotkey), F(), L(), j(e.launchAtLogin), y.handle("settings:get", () => u()), y.handle("settings:set", (e, t) => (d(t), M(t.hotkey), N(t.paletteShortcut), P(t.alwaysOnTopHotkey), j(t.launchAtLogin), t)), y.on("settings:updated", () => {
+	J(e.hotkey), Y(e.paletteShortcut || "CmdOrCtrl+Shift+P"), X(e.alwaysOnTopHotkey), Z(), $(), q(e.launchAtLogin), O(() => V, () => {
+		K = !0;
+	}), F.handle("app:get-version", () => k.getVersion()), F.handle("updates:check", async () => {
+		await D({ silent: !1 });
+	}), F.handle("settings:get", () => u()), F.handle("settings:set", (e, t) => (d(t), J(t.hotkey), Y(t.paletteShortcut), X(t.alwaysOnTopHotkey), q(t.launchAtLogin), t)), F.on("settings:updated", () => {
 		let e = u();
-		M(e.hotkey), N(e.paletteShortcut), P(e.alwaysOnTopHotkey), j(e.launchAtLogin), I();
-	}), y.on("webview:url-changed", (e, t) => {
+		J(e.hotkey), Y(e.paletteShortcut), X(e.alwaysOnTopHotkey), q(e.launchAtLogin), Q();
+	}), F.on("webview:url-changed", (e, t) => {
 		let n = u();
 		n.lastActiveUrl = t, d(n);
-	}), y.handle("settings:validate-url", (e, t) => s(t)), y.handle("settings:get-last-url", () => {
+	}), F.handle("settings:validate-url", (e, t) => s(t)), F.handle("settings:get-last-url", () => {
 		let e = u();
 		return e.lastActiveUrl || e.urls[0]?.url || "https://github.com";
-	}), y.handle("url:build-search", (e, t) => o(u().searchEngine, t)), y.handle("settings:validate-hotkey", (e, t) => {
+	}), F.handle("url:build-search", (e, t) => o(u().searchEngine, t)), F.handle("settings:validate-hotkey", (e, t) => {
 		if (!t.trim()) return !1;
 		try {
-			let e = v.register(t, () => {});
-			return e && v.unregister(t), e;
+			let e = P.register(t, () => {});
+			return e && P.unregister(t), e;
 		} catch {
 			return !1;
 		}
-	}), y.on("settings:toggle-always-on-top", () => {
+	}), F.on("settings:toggle-always-on-top", () => {
 		let e = u(), t = !e.alwaysOnTop;
-		T?.setAlwaysOnTop(t), d({
+		V?.setAlwaysOnTop(t), d({
 			...e,
 			alwaysOnTop: t
-		}), I();
-	}), y.on("settings:set-opacity", (e, t) => {
-		T?.setOpacity(t);
-	}), y.handle("settings:export", async () => {
-		let e = await b.showSaveDialog(T, {
+		}), Q();
+	}), F.on("settings:set-opacity", (e, t) => {
+		V?.setOpacity(t);
+	}), F.handle("settings:export", async () => {
+		let e = await I.showSaveDialog(V, {
 			title: "Export Settings",
 			defaultPath: "octodock-settings.json",
 			filters: [{
@@ -312,11 +410,11 @@ p.on("window-all-closed", () => {
 		} catch {
 			return !1;
 		}
-	}), y.handle("settings:open-file", async (e, t) => {
-		let n = await b.showOpenDialog(T, t);
+	}), F.handle("settings:open-file", async (e, t) => {
+		let n = await I.showOpenDialog(V, t);
 		return n.canceled || !n.filePaths.length ? null : n.filePaths[0];
-	}), y.handle("settings:import", async () => {
-		let e = await b.showOpenDialog(T, {
+	}), F.handle("settings:import", async () => {
+		let e = await I.showOpenDialog(V, {
 			title: "Import Settings",
 			filters: [{
 				name: "JSON",
@@ -327,40 +425,40 @@ p.on("window-all-closed", () => {
 		if (e.canceled || !e.filePaths.length) return !1;
 		try {
 			let t = r.readFileSync(e.filePaths[0], "utf-8"), n = f(JSON.parse(t));
-			return d(n), M(n.hotkey), N(n.paletteShortcut), P(n.alwaysOnTopHotkey), j(n.launchAtLogin), T?.setAlwaysOnTop(n.alwaysOnTop), T?.setOpacity(n.opacity), I(), T?.webContents.send("settings:updated"), !0;
+			return d(n), J(n.hotkey), Y(n.paletteShortcut), X(n.alwaysOnTopHotkey), q(n.launchAtLogin), V?.setAlwaysOnTop(n.alwaysOnTop), V?.setOpacity(n.opacity), Q(), V?.webContents.send("settings:updated"), !0;
 		} catch {
 			return !1;
 		}
-	}), y.on("settings:set-tray-icon", (e, n) => {
-		if (E) if (n && r.existsSync(n)) {
-			let e = _.createFromPath(n);
-			E.setImage(e);
+	}), F.on("settings:set-tray-icon", (e, n) => {
+		if (H) if (n && r.existsSync(n)) {
+			let e = N.createFromPath(n);
+			H.setImage(e);
 		} else {
-			let e = _.createFromPath(t.join(process.env.VITE_PUBLIC, "icon.ico"));
-			E.setImage(e);
+			let e = N.createFromPath(t.join(process.env.VITE_PUBLIC, "icon.ico"));
+			H.setImage(e);
 		}
-	}), y.on("settings:set-csp", (e, t) => {
-		!T || !t.trim() || T.webContents.session.webRequest.onHeadersReceived({ urls: ["*://*/*"] }, (e, n) => {
+	}), F.on("settings:set-csp", (e, t) => {
+		!V || !t.trim() || V.webContents.session.webRequest.onHeadersReceived({ urls: ["*://*/*"] }, (e, n) => {
 			e.responseHeaders && (e.responseHeaders["Content-Security-Policy"] = [t]), n({ responseHeaders: e.responseHeaders });
 		});
 	});
-}), y.handle("settings:open-file", async (e, t) => {
-	let n = await b.showOpenDialog(T, t);
+}), F.handle("settings:open-file", async (e, t) => {
+	let n = await I.showOpenDialog(V, t);
 	return n.canceled || !n.filePaths.length ? null : n.filePaths[0];
-}), y.on("settings:set-tray-icon", (e, n) => {
-	if (E) if (n && r.existsSync(n)) {
-		let e = _.createFromPath(n);
-		E.setImage(e);
+}), F.on("settings:set-tray-icon", (e, n) => {
+	if (H) if (n && r.existsSync(n)) {
+		let e = N.createFromPath(n);
+		H.setImage(e);
 	} else {
-		let e = _.createFromPath(t.join(process.env.VITE_PUBLIC, "icon.ico"));
-		E.setImage(e);
+		let e = N.createFromPath(t.join(process.env.VITE_PUBLIC, "icon.ico"));
+		H.setImage(e);
 	}
-}), y.on("settings:set-csp", (e, t) => {
-	!T || !t.trim() || T.webContents.session.webRequest.onHeadersReceived({ urls: ["*://*/*"] }, (e, n) => {
+}), F.on("settings:set-csp", (e, t) => {
+	!V || !t.trim() || V.webContents.session.webRequest.onHeadersReceived({ urls: ["*://*/*"] }, (e, n) => {
 		e.responseHeaders && (e.responseHeaders["Content-Security-Policy"] = [t]), n({ responseHeaders: e.responseHeaders });
 	});
-}), p.on("will-quit", () => {
-	v.unregisterAll();
+}), k.on("will-quit", () => {
+	P.unregisterAll();
 });
 //#endregion
-export { C as MAIN_DIST, w as RENDERER_DIST, S as VITE_DEV_SERVER_URL };
+export { z as MAIN_DIST, B as RENDERER_DIST, R as VITE_DEV_SERVER_URL };
