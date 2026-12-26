@@ -6,73 +6,13 @@ import { execFileSync as i } from "node:child_process";
 import { createDecipheriv as a } from "node:crypto";
 import o from "node:os";
 import { app as s } from "electron";
-// electron/cookie-import.ts
-var c = t(import.meta.url), { session: l } = c("electron");
-function u(e, t) {
-	return typeof e == "number" && Number.isFinite(e) ? e : typeof e == "bigint" ? Number(e) : t;
-}
-function ee(e) {
-	var t;
-	if (typeof e != "object" || !e) return null;
-	let n = e;
-	if (typeof n.host_key != "string" || typeof n.name != "string" || typeof n.value != "string" || typeof n.path != "string") return null;
-	let r = (t = n.encrypted_value) == null ? Buffer.alloc(0) : t instanceof Buffer ? t : t instanceof Uint8Array ? Buffer.from(t) : null, i;
-	if (r === null || !n.value && r.length === 0) return null;
-	if (typeof n.expires_utc == "string" && n.expires_utc.length > 0) try {
-		i = Number(BigInt(n.expires_utc));
-	} catch {
-		i = 0;
-	}
-	else i = u(n.expires_utc, 0);
-	return {
-		hostKey: n.host_key,
-		name: n.name,
-		value: n.value,
-		encryptedValue: r,
-		cookiePath: n.path,
-		expiresUtc: i,
-		isSecure: u(n.is_secure, 0) === 1,
-		isHttpOnly: u(n.is_httponly, 0) === 1,
-		sameSite: u(n.samesite, -1)
-	};
-}
-function te(e, t) {
-	try {
-		let n = e.subarray(0, 3).toString("ascii");
-		if (n !== "v10" && n !== "v11" || e.length < 31) return null;
-		let r = e.subarray(3, 15), i = e.subarray(15), o = i.subarray(0, i.length - 16), s = i.subarray(i.length - 16), c = a("aes-256-gcm", t, r);
-		return c.setAuthTag(s), Buffer.concat([c.update(o), c.final()]).toString("utf8");
-	} catch {
-		return null;
-	}
-}
-function ne(e) {
-	return e === 0 ? "no_restriction" : e === 1 ? "lax" : e === 2 ? "strict" : "unspecified";
-}
-async function d(e, t) {
-	let n = t.domain.startsWith(".") ? t.domain.slice(1) : t.domain;
-	try {
-		return await e.cookies.set({
-			url: `https://${n}/`,
-			name: t.name,
-			value: t.value,
-			domain: t.domain,
-			path: t.cookiePath || "/",
-			secure: t.secure,
-			httpOnly: t.httpOnly,
-			expirationDate: t.expirationDate,
-			sameSite: t.sameSite
-		}), null;
-	} catch (e) {
-		return e instanceof Error ? e.message : "Unknown set error";
-	}
-}
-function f(e) {
+// electron/cookie-parse.ts
+function c(e) {
 	if (typeof e != "string") return "unspecified";
 	let t = e.toLowerCase();
 	return t === "no_restriction" || t === "none" || t === "no restriction" ? "no_restriction" : t === "lax" ? "lax" : t === "strict" ? "strict" : "unspecified";
 }
-function p(e) {
+function l(e) {
 	let t;
 	try {
 		t = JSON.parse(e);
@@ -92,12 +32,12 @@ function p(e) {
 			secure: t.secure === !0,
 			httpOnly: t.httpOnly === !0,
 			expirationDate: typeof t.expirationDate == "number" && Number.isFinite(t.expirationDate) ? t.expirationDate : void 0,
-			sameSite: f(t.sameSite)
+			sameSite: c(t.sameSite)
 		});
 	}
 	return n;
 }
-function m(e) {
+function u(e) {
 	let t = [];
 	for (let n of e.split(";")) {
 		let e = n.indexOf("=");
@@ -116,26 +56,90 @@ function m(e) {
 	}
 	return t;
 }
+// electron/cookie-import.ts
+var d = t(import.meta.url), { session: f } = d("electron");
+function p(e, t) {
+	return typeof e == "number" && Number.isFinite(e) ? e : typeof e == "bigint" ? Number(e) : t;
+}
+function ee(e) {
+	var t;
+	if (typeof e != "object" || !e) return null;
+	let n = e;
+	if (typeof n.host_key != "string" || typeof n.name != "string" || typeof n.value != "string" || typeof n.path != "string") return null;
+	let r = (t = n.encrypted_value) == null ? Buffer.alloc(0) : t instanceof Buffer ? t : t instanceof Uint8Array ? Buffer.from(t) : null, i;
+	if (r === null || !n.value && r.length === 0) return null;
+	if (typeof n.expires_utc == "string" && n.expires_utc.length > 0) try {
+		i = Number(BigInt(n.expires_utc));
+	} catch {
+		i = 0;
+	}
+	else i = p(n.expires_utc, 0);
+	return {
+		hostKey: n.host_key,
+		name: n.name,
+		value: n.value,
+		encryptedValue: r,
+		cookiePath: n.path,
+		expiresUtc: i,
+		isSecure: p(n.is_secure, 0) === 1,
+		isHttpOnly: p(n.is_httponly, 0) === 1,
+		sameSite: p(n.samesite, -1)
+	};
+}
+function te(e, t) {
+	try {
+		let n = e.subarray(0, 3).toString("ascii");
+		if (n !== "v10" && n !== "v11" || e.length < 31) return null;
+		let r = e.subarray(3, 15), i = e.subarray(15), o = i.subarray(0, i.length - 16), s = i.subarray(i.length - 16), c = a("aes-256-gcm", t, r);
+		return c.setAuthTag(s), Buffer.concat([c.update(o), c.final()]).toString("utf8");
+	} catch {
+		return null;
+	}
+}
+function ne(e) {
+	return e === 0 ? "no_restriction" : e === 1 ? "lax" : e === 2 ? "strict" : "unspecified";
+}
+async function m(e, t) {
+	let n = t.domain.startsWith(".") ? t.domain.slice(1) : t.domain;
+	try {
+		return await e.cookies.set({
+			url: `https://${n}/`,
+			name: t.name,
+			value: t.value,
+			domain: t.domain,
+			path: t.cookiePath || "/",
+			secure: t.secure,
+			httpOnly: t.httpOnly,
+			expirationDate: t.expirationDate,
+			sameSite: t.sameSite
+		}), null;
+	} catch (e) {
+		return e instanceof Error ? e.message : "Unknown set error";
+	}
+}
 function h(e) {
 	return (async () => {
-		let t = e.trim(), n = t.length === 0 ? [] : t.startsWith("[") ? p(t) : m(t);
-		if (n.length === 0) return {
+		let t = function(e) {
+			let t = e.trim();
+			return t.length === 0 ? [] : t.startsWith("[") ? l(t) : u(t);
+		}(e);
+		if (t.length === 0) return {
 			ok: !1,
 			imported: 0,
 			total: 0,
 			error: "No cookies found — paste a Cookie-Editor JSON export"
 		};
-		let r = l.fromPartition("persist:octodock"), i = 0;
-		for (let e of n) e.expirationDate !== void 0 && e.expirationDate <= Date.now() / 1e3 || await d(r, e) === null && (i += 1);
-		return i === 0 ? {
+		let n = f.fromPartition("persist:octodock"), r = 0;
+		for (let e of t) e.expirationDate !== void 0 && e.expirationDate <= Date.now() / 1e3 || await m(n, e) === null && (r += 1);
+		return r === 0 ? {
 			ok: !1,
 			imported: 0,
-			total: n.length,
+			total: t.length,
 			error: "No cookies could be set"
 		} : {
 			ok: !0,
-			imported: i,
-			total: n.length
+			imported: r,
+			total: t.length
 		};
 	})().catch((e) => ({
 		ok: !1,
@@ -195,7 +199,7 @@ function ie(t) {
 	}(Buffer.from(a, "base64").subarray(5));
 }
 function ae(e) {
-	let t = c("node:sqlite").DatabaseSync;
+	let t = d("node:sqlite").DatabaseSync;
 	if (typeof t != "function") throw Error("SQLite engine is unavailable in this runtime");
 	return new t(e, {
 		readOnly: !0,
@@ -224,11 +228,11 @@ function oe() {
 			total: 0,
 			error: "Chrome cookie store not found"
 		};
-		let i = ie(t), a = l.fromPartition("persist:octodock"), s = 0, c = 0, u = 0, f = 0, p = 0, m = null, h = [];
-		for (let { profile: t, dbPath: l } of r) {
+		let i = ie(t), a = f.fromPartition("persist:octodock"), s = 0, c = 0, l = 0, u = 0, d = 0, p = null, h = [];
+		for (let { profile: t, dbPath: f } of r) {
 			h.push(t);
 			let r = n.join(o.tmpdir(), `octodock-chrome-cookies-${process.pid}-${t.replace(/\W+/g, "_")}.db`);
-			e.copyFileSync(l, r);
+			e.copyFileSync(f, r);
 			let g = ae(r);
 			try {
 				let e = g.prepare("SELECT host_key, name, value, encrypted_value, path, CAST(expires_utc AS TEXT) AS expires_utc, is_secure, is_httponly, samesite FROM cookies WHERE host_key = ? OR host_key LIKE ?").all(".google.com", "%.google.com");
@@ -240,17 +244,17 @@ function oe() {
 					if (!n) {
 						let t = te(e.encryptedValue, i);
 						if (t === null) {
-							u += 1;
+							l += 1;
 							continue;
 						}
 						n = t;
 					}
 					if (!n) continue;
 					if (e.expiresUtc > 0 && (r = Math.floor(e.expiresUtc / 1e6) - 0x2b6109100) <= Date.now() / 1e3) {
-						f += 1;
+						u += 1;
 						continue;
 					}
-					let o = await d(a, {
+					let o = await m(a, {
 						domain: e.hostKey,
 						name: e.name,
 						value: n,
@@ -260,7 +264,7 @@ function oe() {
 						expirationDate: r,
 						sameSite: ne(e.sameSite)
 					});
-					o === null ? s += 1 : (p += 1, m === null && (m = o));
+					o === null ? s += 1 : (d += 1, p === null && (p = o));
 				}
 			} finally {
 				try {
@@ -271,11 +275,11 @@ function oe() {
 				} catch {}
 			}
 		}
-		return console.log(`[octodock] Chrome import: profiles [${h.join(", ")}], ${c} Google cookie(s) found, ${s} imported (${u} undecryptable, ${f} expired, ${p} rejected${m ? `, first error: ${m}` : ""})`), s === 0 ? {
+		return console.log(`[octodock] Chrome import: profiles [${h.join(", ")}], ${c} Google cookie(s) found, ${s} imported (${l} undecryptable, ${u} expired, ${d} rejected${p ? `, first error: ${p}` : ""})`), s === 0 ? {
 			ok: !1,
 			imported: 0,
 			total: c,
-			error: c === 0 ? `No Google cookies in Chrome profiles (${h.join(", ")}) — sign in to Google in Chrome first` : `Found ${c} Google cookie(s) but none usable (${u} undecryptable, ${f} expired, ${p} rejected${m ? `: ${m}` : ""})`
+			error: c === 0 ? `No Google cookies in Chrome profiles (${h.join(", ")}) — sign in to Google in Chrome first` : `Found ${c} Google cookie(s) but none usable (${l} undecryptable, ${u} expired, ${d} rejected${p ? `: ${p}` : ""})`
 		} : {
 			ok: !0,
 			imported: s,
@@ -338,17 +342,17 @@ var _ = {
 	"scrolllock",
 	"+"
 ]), ue = /^f([1-9]|1\d|2[0-4])$/, de = /^[a-z0-9`\-=[\]\\;',./]$/;
-function et(e) {
+function v(e) {
 	let t = e.trim().toLowerCase();
 	return se[t] ?? t;
 }
-function tt(e) {
+function et(e) {
 	return de.test(e) || le.has(e) || ue.test(e);
 }
-function nt(e) {
+function tt(e) {
 	return e ? e.startsWith("Key") && e.length === 4 ? e[3].toLowerCase() : e.startsWith("Digit") && e.length === 6 ? e[5] : ce[e] ?? null : null;
 }
-function v(e, t = "win32") {
+function y(e, t = "win32") {
 	let n = e.trim();
 	if (!n) return null;
 	let r = n.split("+").map((e) => e.trim());
@@ -379,8 +383,8 @@ function v(e, t = "win32") {
 			break;
 		default: {
 			if (l !== null) return null;
-			let t = et(e);
-			if (!tt(t)) return null;
+			let t = v(e);
+			if (!et(t)) return null;
 			l = t;
 		}
 	}
@@ -392,13 +396,13 @@ function v(e, t = "win32") {
 		key: l
 	};
 }
-function rt(e, t, n = "win32") {
+function nt(e, t, n = "win32") {
 	if (e.type !== "keyDown" || e.isAutoRepeat) return !1;
-	let r = v(t, n);
-	return !r || !!e.control !== r.control || !!e.meta !== r.meta || !!e.alt !== r.alt || !!e.shift !== r.shift ? !1 : et(e.key) === r.key || nt(e.code) === r.key;
+	let r = y(t, n);
+	return !r || !!e.control !== r.control || !!e.meta !== r.meta || !!e.alt !== r.alt || !!e.shift !== r.shift ? !1 : v(e.key) === r.key || tt(e.code) === r.key;
 }
 // electron/settings.ts
-var y = {
+var b = {
 	windowBounds: {
 		width: 800,
 		height: 600,
@@ -441,128 +445,128 @@ var y = {
 	alwaysOnTopHotkey: "",
 	autoCheckUpdates: !0
 };
-function b() {
+function x() {
 	return n.join(s.getPath("userData"), "settings.json");
 }
-function x() {
-	let t = b();
-	if (!e.existsSync(t)) return S(y), y;
+function S() {
+	let t = x();
+	if (!e.existsSync(t)) return C(b), b;
 	try {
 		let n = e.readFileSync(t, "utf-8"), r = JSON.parse(n);
 		return {
 			windowBounds: {
-				...y.windowBounds,
+				...b.windowBounds,
 				...r.windowBounds
 			},
-			urls: (r.urls ?? y.urls).map((e) => ({
+			urls: (r.urls ?? b.urls).map((e) => ({
 				...e,
 				showInTray: e.showInTray ?? !0
 			})),
-			hotkey: r.hotkey ?? y.hotkey,
-			showPagesInTray: r.showPagesInTray ?? y.showPagesInTray,
-			navPosition: r.navPosition ?? y.navPosition,
-			launchAtLogin: r.launchAtLogin ?? y.launchAtLogin,
-			startMinimized: r.startMinimized ?? y.startMinimized,
-			minimizeToTray: r.minimizeToTray ?? y.minimizeToTray,
-			showNavControls: r.showNavControls ?? y.showNavControls,
-			showAddressBar: r.showAddressBar ?? y.showAddressBar,
-			lastActiveUrl: r.lastActiveUrl ?? y.lastActiveUrl,
-			alwaysOnTop: r.alwaysOnTop ?? y.alwaysOnTop,
-			searchEngine: r.searchEngine ?? y.searchEngine,
-			showTabs: r.showTabs ?? y.showTabs,
-			paletteShortcut: r.paletteShortcut ?? y.paletteShortcut,
-			theme: r.theme ?? y.theme,
-			opacity: r.opacity ?? y.opacity,
-			zoomLevels: r.zoomLevels ?? y.zoomLevels,
-			buttonSize: r.buttonSize ?? y.buttonSize,
-			sidebarMode: r.sidebarMode ?? y.sidebarMode,
-			compactHoverExpand: r.compactHoverExpand ?? y.compactHoverExpand,
-			scrollPositions: r.scrollPositions ?? y.scrollPositions,
-			customCss: r.customCss ?? y.customCss,
-			navigateAllowlist: r.navigateAllowlist ?? y.navigateAllowlist,
-			cspHeader: r.cspHeader ?? y.cspHeader,
-			customTrayIcon: r.customTrayIcon ?? y.customTrayIcon,
-			alwaysOnTopHotkey: r.alwaysOnTopHotkey ?? y.alwaysOnTopHotkey,
-			autoCheckUpdates: r.autoCheckUpdates ?? y.autoCheckUpdates
+			hotkey: r.hotkey ?? b.hotkey,
+			showPagesInTray: r.showPagesInTray ?? b.showPagesInTray,
+			navPosition: r.navPosition ?? b.navPosition,
+			launchAtLogin: r.launchAtLogin ?? b.launchAtLogin,
+			startMinimized: r.startMinimized ?? b.startMinimized,
+			minimizeToTray: r.minimizeToTray ?? b.minimizeToTray,
+			showNavControls: r.showNavControls ?? b.showNavControls,
+			showAddressBar: r.showAddressBar ?? b.showAddressBar,
+			lastActiveUrl: r.lastActiveUrl ?? b.lastActiveUrl,
+			alwaysOnTop: r.alwaysOnTop ?? b.alwaysOnTop,
+			searchEngine: r.searchEngine ?? b.searchEngine,
+			showTabs: r.showTabs ?? b.showTabs,
+			paletteShortcut: r.paletteShortcut ?? b.paletteShortcut,
+			theme: r.theme ?? b.theme,
+			opacity: r.opacity ?? b.opacity,
+			zoomLevels: r.zoomLevels ?? b.zoomLevels,
+			buttonSize: r.buttonSize ?? b.buttonSize,
+			sidebarMode: r.sidebarMode ?? b.sidebarMode,
+			compactHoverExpand: r.compactHoverExpand ?? b.compactHoverExpand,
+			scrollPositions: r.scrollPositions ?? b.scrollPositions,
+			customCss: r.customCss ?? b.customCss,
+			navigateAllowlist: r.navigateAllowlist ?? b.navigateAllowlist,
+			cspHeader: r.cspHeader ?? b.cspHeader,
+			customTrayIcon: r.customTrayIcon ?? b.customTrayIcon,
+			alwaysOnTopHotkey: r.alwaysOnTopHotkey ?? b.alwaysOnTopHotkey,
+			autoCheckUpdates: r.autoCheckUpdates ?? b.autoCheckUpdates
 		};
 	} catch {
-		return y;
+		return b;
 	}
 }
-function S(t) {
-	let n = b(), r = n + ".tmp", i = n + ".bak";
+function C(t) {
+	let n = x(), r = n + ".tmp", i = n + ".bak";
 	try {
 		e.existsSync(n) && e.copyFileSync(n, i);
 	} catch {}
 	e.writeFileSync(r, JSON.stringify(t, null, 2), "utf-8"), e.renameSync(r, n);
 }
-function it(e) {
+function rt(e) {
 	let t = e ?? {};
 	return {
 		windowBounds: {
-			...y.windowBounds,
+			...b.windowBounds,
 			...t.windowBounds
 		},
-		urls: (t.urls ?? y.urls).map((e) => ({
+		urls: (t.urls ?? b.urls).map((e) => ({
 			...e,
 			showInTray: e.showInTray ?? !0
 		})),
-		hotkey: t.hotkey ?? y.hotkey,
-		showPagesInTray: t.showPagesInTray ?? y.showPagesInTray,
-		navPosition: t.navPosition ?? y.navPosition,
-		launchAtLogin: t.launchAtLogin ?? y.launchAtLogin,
-		startMinimized: t.startMinimized ?? y.startMinimized,
-		minimizeToTray: t.minimizeToTray ?? y.minimizeToTray,
-		showNavControls: t.showNavControls ?? y.showNavControls,
-		showAddressBar: t.showAddressBar ?? y.showAddressBar,
-		lastActiveUrl: t.lastActiveUrl ?? y.lastActiveUrl,
-		alwaysOnTop: t.alwaysOnTop ?? y.alwaysOnTop,
-		searchEngine: t.searchEngine ?? y.searchEngine,
-		showTabs: t.showTabs ?? y.showTabs,
-		paletteShortcut: t.paletteShortcut ?? y.paletteShortcut,
-		theme: t.theme ?? y.theme,
-		opacity: t.opacity ?? y.opacity,
-		zoomLevels: t.zoomLevels ?? y.zoomLevels,
-		buttonSize: t.buttonSize ?? y.buttonSize,
-		sidebarMode: t.sidebarMode ?? y.sidebarMode,
-		compactHoverExpand: t.compactHoverExpand ?? y.compactHoverExpand,
-		scrollPositions: t.scrollPositions ?? y.scrollPositions,
-		customCss: t.customCss ?? y.customCss,
-		navigateAllowlist: t.navigateAllowlist ?? y.navigateAllowlist,
-		cspHeader: t.cspHeader ?? y.cspHeader,
-		customTrayIcon: t.customTrayIcon ?? y.customTrayIcon,
-		alwaysOnTopHotkey: t.alwaysOnTopHotkey ?? y.alwaysOnTopHotkey,
-		autoCheckUpdates: t.autoCheckUpdates ?? y.autoCheckUpdates
+		hotkey: t.hotkey ?? b.hotkey,
+		showPagesInTray: t.showPagesInTray ?? b.showPagesInTray,
+		navPosition: t.navPosition ?? b.navPosition,
+		launchAtLogin: t.launchAtLogin ?? b.launchAtLogin,
+		startMinimized: t.startMinimized ?? b.startMinimized,
+		minimizeToTray: t.minimizeToTray ?? b.minimizeToTray,
+		showNavControls: t.showNavControls ?? b.showNavControls,
+		showAddressBar: t.showAddressBar ?? b.showAddressBar,
+		lastActiveUrl: t.lastActiveUrl ?? b.lastActiveUrl,
+		alwaysOnTop: t.alwaysOnTop ?? b.alwaysOnTop,
+		searchEngine: t.searchEngine ?? b.searchEngine,
+		showTabs: t.showTabs ?? b.showTabs,
+		paletteShortcut: t.paletteShortcut ?? b.paletteShortcut,
+		theme: t.theme ?? b.theme,
+		opacity: t.opacity ?? b.opacity,
+		zoomLevels: t.zoomLevels ?? b.zoomLevels,
+		buttonSize: t.buttonSize ?? b.buttonSize,
+		sidebarMode: t.sidebarMode ?? b.sidebarMode,
+		compactHoverExpand: t.compactHoverExpand ?? b.compactHoverExpand,
+		scrollPositions: t.scrollPositions ?? b.scrollPositions,
+		customCss: t.customCss ?? b.customCss,
+		navigateAllowlist: t.navigateAllowlist ?? b.navigateAllowlist,
+		cspHeader: t.cspHeader ?? b.cspHeader,
+		customTrayIcon: t.customTrayIcon ?? b.customTrayIcon,
+		alwaysOnTopHotkey: t.alwaysOnTopHotkey ?? b.alwaysOnTopHotkey,
+		autoCheckUpdates: t.autoCheckUpdates ?? b.autoCheckUpdates
 	};
 }
 // electron/updater.ts
-var at = t(import.meta.url), { app: ot, dialog: st } = at("electron"), { autoUpdater: C, NsisUpdater: ct } = at("electron-updater"), w = !1, T = !1, E = !0, D = () => null, O = () => {};
-async function k(e) {
-	let t = D();
-	return t ? st.showMessageBox(t, e) : st.showMessageBox(e);
+var it = t(import.meta.url), { app: at, dialog: ot } = it("electron"), { autoUpdater: w, NsisUpdater: st } = it("electron-updater"), T = !1, E = !1, D = !0, O = () => null, k = () => {};
+async function A(e) {
+	let t = O();
+	return t ? ot.showMessageBox(t, e) : ot.showMessageBox(e);
 }
-function A() {
-	w || (w = !0, C.autoDownload = !1, C.autoInstallOnAppQuit = !0, C instanceof ct && (C.verifyUpdateCodeSignature = async () => null), C.on("error", (e) => {
-		T = !1, console.error("[updater]", e), E || k({
+function j() {
+	T || (T = !0, w.autoDownload = !1, w.autoInstallOnAppQuit = !0, w instanceof st && (w.verifyUpdateCodeSignature = async () => null), w.on("error", (e) => {
+		E = !1, console.error("[updater]", e), D || A({
 			type: "error",
 			title: "Update Error",
 			message: "Could not check for updates.",
 			detail: e.message
 		});
-	}), C.on("update-available", (e) => {
-		T = !1, lt(e);
-	}), C.on("update-not-available", () => {
-		T = !1, E || k({
+	}), w.on("update-available", (e) => {
+		E = !1, ct(e);
+	}), w.on("update-not-available", () => {
+		E = !1, D || A({
 			type: "info",
 			title: "No Updates",
 			message: "You are running the latest version of OctoDock."
 		});
-	}), C.on("update-downloaded", (e) => {
-		ut(e);
+	}), w.on("update-downloaded", (e) => {
+		lt(e);
 	}));
 }
-async function lt(e) {
-	if ((await k({
+async function ct(e) {
+	if ((await A({
 		type: "info",
 		title: "Update Available",
 		message: `OctoDock ${e.version} is available.`,
@@ -571,9 +575,9 @@ async function lt(e) {
 		defaultId: 0,
 		cancelId: 1
 	})).response === 0) try {
-		await C.downloadUpdate();
+		await w.downloadUpdate();
 	} catch (e) {
-		console.error("[updater] download failed", e), k({
+		console.error("[updater] download failed", e), A({
 			type: "error",
 			title: "Download Failed",
 			message: "Could not download the update.",
@@ -581,8 +585,8 @@ async function lt(e) {
 		});
 	}
 }
-async function ut(e) {
-	(await k({
+async function lt(e) {
+	(await A({
 		type: "info",
 		title: "Update Ready",
 		message: `OctoDock ${e.version} has been downloaded.`,
@@ -590,20 +594,20 @@ async function ut(e) {
 		buttons: ["Restart", "Later"],
 		defaultId: 0,
 		cancelId: 1
-	})).response === 0 && (O(), C.quitAndInstall(!1, !0));
+	})).response === 0 && (k(), w.quitAndInstall(!1, !0));
 }
-async function j(e) {
-	if (!ot.isPackaged) e?.silent || k({
+async function M(e) {
+	if (!at.isPackaged) e?.silent || A({
 		type: "info",
 		title: "Updates",
 		message: "Update checks are only available in packaged builds."
 	});
-	else if (A(), !T) {
-		T = !0, E = e?.silent ?? !1;
+	else if (j(), !E) {
+		E = !0, D = e?.silent ?? !1;
 		try {
-			await C.checkForUpdates();
+			await w.checkForUpdates();
 		} catch (e) {
-			T = !1, console.error("[updater] check failed", e), E || k({
+			E = !1, console.error("[updater] check failed", e), D || A({
 				type: "error",
 				title: "Update Error",
 				message: "Could not check for updates.",
@@ -613,18 +617,18 @@ async function j(e) {
 	}
 }
 // electron/main.ts
-var M = t(import.meta.url), { app: N, BrowserWindow: P, Tray: dt, Menu: en, nativeImage: F, globalShortcut: I, ipcMain: L, dialog: R } = M("electron"), tn = n.dirname(r(import.meta.url));
-process.env.APP_ROOT = n.join(tn, "..");
-var z = process.env.VITE_DEV_SERVER_URL, nn = n.join(process.env.APP_ROOT, "dist-electron"), B = n.join(process.env.APP_ROOT, "dist");
-process.env.VITE_PUBLIC = z ? n.join(process.env.APP_ROOT, "public") : B;
-function V() {
+var N = t(import.meta.url), { app: P, BrowserWindow: F, Tray: ut, Menu: dt, nativeImage: I, globalShortcut: L, ipcMain: R, dialog: z } = N("electron"), en = n.dirname(r(import.meta.url));
+process.env.APP_ROOT = n.join(en, "..");
+var B = process.env.VITE_DEV_SERVER_URL, tn = n.join(process.env.APP_ROOT, "dist-electron"), V = n.join(process.env.APP_ROOT, "dist");
+process.env.VITE_PUBLIC = B ? n.join(process.env.APP_ROOT, "public") : V;
+function nn() {
 	return process.versions.chrome ?? "144.0.0.0";
 }
 var H = `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${process.versions.chrome ?? "144.0.0.0"} Safari/537.36`, rn = function() {
-	let e = V().split(".")[0];
+	let e = nn().split(".")[0];
 	return `"Chromium";v="${e}", "Google Chrome";v="${e}", "Not-A.Brand";v="99"`;
 }(), an = function() {
-	let e = V();
+	let e = nn();
 	return `"Chromium";v="${e}", "Google Chrome";v="${e}", "Not-A.Brand";v="99.0.0.0"`;
 }(), on = n.join(process.env.VITE_PUBLIC, "webview-preload.js"), sn = /* @__PURE__ */ new Set();
 function cn(e, t) {
@@ -651,40 +655,40 @@ function cn(e, t) {
 }
 var U, W, G, K, q = !1;
 function J(e) {
-	N.setLoginItemSettings({ openAtLogin: e });
+	P.setLoginItemSettings({ openAtLogin: e });
 }
 function Y() {
 	U && !U.isDestroyed() && U.webContents.send("settings:updated");
 }
 function X(e) {
-	U && !U.isDestroyed() && U.setAlwaysOnTop(e), S({
-		...x(),
+	U && !U.isDestroyed() && U.setAlwaysOnTop(e), C({
+		...S(),
 		alwaysOnTop: e
 	}), $(), Y();
 }
 function ln(e, t, n) {
 	if (!U || U.isDestroyed() || !U.isFocused() || n && n.hostWebContents !== U.webContents) return;
-	let r = x().paletteShortcut;
-	r?.trim() && rt(t, r, process.platform) && (e.preventDefault(), U.webContents.send("palette:toggle"));
+	let r = S().paletteShortcut;
+	r?.trim() && nt(t, r, process.platform) && (e.preventDefault(), U.webContents.send("palette:toggle"));
 }
 function Z(e) {
-	G && I.unregister(G), e.trim() ? I.register(e, () => {
+	G && L.unregister(G), e.trim() ? L.register(e, () => {
 		U && (U.isVisible() ? U.hide() : U.show());
 	}) ? G = e : (console.error("Failed to register global shortcut", e), G = "") : G = "";
 }
 function Q(e) {
-	K && I.unregister(K), e.trim() ? I.register(e, () => {
-		U && X(!x().alwaysOnTop);
+	K && L.unregister(K), e.trim() ? L.register(e, () => {
+		U && X(!S().alwaysOnTop);
 	}) ? K = e : (console.error("Failed to register always-on-top hotkey", e), K = "") : K = "";
 }
 function un() {
-	let e = x();
-	G = e.hotkey, (U = new P({
+	let e = S();
+	G = e.hotkey, (U = new F({
 		icon: n.join(process.env.VITE_PUBLIC, "icon.ico"),
 		autoHideMenuBar: !0,
 		show: !1,
 		webPreferences: {
-			preload: n.join(tn, "preload.mjs"),
+			preload: n.join(en, "preload.mjs"),
 			webviewTag: !0
 		}
 	})).setBounds(e.windowBounds), U.setAlwaysOnTop(e.alwaysOnTop), U.setOpacity(e.opacity), U.webContents.on("will-attach-webview", (e, t, n) => {
@@ -692,10 +696,10 @@ function un() {
 			t.userAgent = H, e.preload = on, e.contextIsolation = !1, e.sandbox = !0, e.nodeIntegration = !1;
 		})(t, n);
 	}), e.startMinimized || U.show(), U.on("close", (e) => {
-		let t = x();
+		let t = S();
 		if (U && !U.isDestroyed() && !U.isMinimized()) {
 			let e = U.getBounds();
-			S({
+			C({
 				...t,
 				windowBounds: e
 			});
@@ -706,11 +710,11 @@ function un() {
 		let n = t;
 		n.type === "mouseDown" && n.button === 3 ? U?.webContents.send("webview:go-back") : n.type === "mouseDown" && n.button === 4 && U?.webContents.send("webview:go-forward");
 	}), U.webContents.on("did-finish-load", () => {
-		U?.webContents.send("main-process-message", (/* @__PURE__ */ new Date()).toLocaleString()), z && U?.webContents.openDevTools();
-	}), z ? U.loadURL(z) : U.loadFile(n.join(B, "index.html"));
+		U?.webContents.send("main-process-message", (/* @__PURE__ */ new Date()).toLocaleString()), B && U?.webContents.openDevTools();
+	}), B ? U.loadURL(B) : U.loadFile(n.join(V, "index.html"));
 }
 function $() {
-	let e = x(), t = [
+	let e = S(), t = [
 		{
 			label: "Settings",
 			click: () => {
@@ -727,7 +731,7 @@ function $() {
 		{
 			label: `${e.alwaysOnTop ? "✓ " : ""}Always on Top`,
 			click: () => {
-				X(!x().alwaysOnTop);
+				X(!S().alwaysOnTop);
 			}
 		}
 	];
@@ -745,80 +749,80 @@ function $() {
 	t.push({ type: "separator" }, {
 		label: "Check for Updates",
 		click: () => {
-			j({ silent: !1 });
+			M({ silent: !1 });
 		}
 	}, {
 		label: "Quit",
 		click: () => {
-			q = !0, N.quit();
+			q = !0, P.quit();
 		}
 	});
-	let n = en.buildFromTemplate(t);
+	let n = dt.buildFromTemplate(t);
 	W?.setContextMenu(n);
 }
-N.on("window-all-closed", () => {
-	process.platform !== "darwin" && (N.quit(), U = null);
-}), N.on("activate", () => {
-	P.getAllWindows().length === 0 && un();
-}), N.on("web-contents-created", (e, t) => {
+P.on("window-all-closed", () => {
+	process.platform !== "darwin" && (P.quit(), U = null);
+}), P.on("activate", () => {
+	F.getAllWindows().length === 0 && un();
+}), P.on("web-contents-created", (e, t) => {
 	t.getType() === "webview" && (t.setUserAgent(H), cn(t.session, t.session.storagePath || "webview"), t.on("before-input-event", (e, n) => {
 		ln(e, n, t);
 	}));
-}), N.whenReady().then(() => {
+}), P.whenReady().then(() => {
 	try {
-		let { session: e } = M("electron");
+		let { session: e } = N("electron");
 		cn(e.fromPartition("persist:octodock"), "persist:octodock");
 	} catch {}
-	let t = x();
+	let t = S();
 	Z(t.hotkey), Q(t.alwaysOnTopHotkey), un(), function() {
 		let e = n.join(process.env.VITE_PUBLIC, "icon.ico");
-		(W = new dt(F.createFromPath(e))).setToolTip("OctoDock"), $(), W.on("click", () => {
+		(W = new ut(I.createFromPath(e))).setToolTip("OctoDock"), $(), W.on("click", () => {
 			U?.show();
 		});
 	}(), J(t.launchAtLogin), function(e, t) {
-		D = e, O = t, ot.isPackaged && (A(), x().autoCheckUpdates && setTimeout(() => {
-			j({ silent: !0 });
+		O = e, k = t, at.isPackaged && (j(), S().autoCheckUpdates && setTimeout(() => {
+			M({ silent: !0 });
 		}, 5e3));
 	}(() => U, () => {
 		q = !0;
-	}), L.handle("app:get-version", () => N.getVersion()), L.handle("updates:check", async () => {
-		await j({ silent: !1 });
-	}), L.handle("settings:get", () => x()), L.handle("settings:set", (e, t) => {
-		let n = it(t);
-		return S(n), Z(n.hotkey), Q(n.alwaysOnTopHotkey), J(n.launchAtLogin), $(), Y(), n;
-	}), L.on("settings:updated", () => {
-		let e = x();
+	}), R.handle("app:get-version", () => P.getVersion()), R.handle("updates:check", async () => {
+		await M({ silent: !1 });
+	}), R.handle("settings:get", () => S()), R.handle("settings:set", (e, t) => {
+		let n = rt(t);
+		return C(n), Z(n.hotkey), Q(n.alwaysOnTopHotkey), J(n.launchAtLogin), $(), Y(), n;
+	}), R.on("settings:updated", () => {
+		let e = S();
 		Z(e.hotkey), Q(e.alwaysOnTopHotkey), J(e.launchAtLogin), $();
-	}), L.on("webview:url-changed", (e, t) => {
+	}), R.on("webview:url-changed", (e, t) => {
 		if (!t || t === "about:blank") return;
-		let n = x();
-		n.lastActiveUrl !== t && (n.lastActiveUrl = t, S(n));
-	}), L.handle("settings:validate-url", (e, t) => function(e) {
+		let n = S();
+		n.lastActiveUrl !== t && (n.lastActiveUrl = t, C(n));
+	}), R.handle("settings:validate-url", (e, t) => function(e) {
 		let t = e.trim();
 		return t && !t.match(/^https?:\/\//i) && (t = `https://${t}`), t;
-	}(t)), L.handle("settings:get-last-url", () => {
-		let e = x();
+	}(t)), R.handle("settings:get-last-url", () => {
+		let e = S();
 		return e.lastActiveUrl || e.urls[0]?.url || "https://github.com";
-	}), L.handle("url:build-search", (e, t) => function(e, t) {
+	}), R.handle("url:build-search", (e, t) => function(e, t) {
 		return (e.provider === "custom" ? e.customTemplate || _.google : _[e.provider]).split("QUERY").join(encodeURIComponent(t));
-	}(x().searchEngine, t)), L.handle("settings:validate-hotkey", (e, t) => {
+	}(S().searchEngine, t)), R.handle("settings:validate-hotkey", (e, t) => {
 		let n = t.trim();
 		if (!n) return !1;
 		if (G && n.toLowerCase() === G.toLowerCase() || K && n.toLowerCase() === K.toLowerCase()) return !0;
 		try {
-			let e = I.register(n, () => {});
-			return e && I.unregister(n), e;
+			let e = L.register(n, () => {});
+			return e && L.unregister(n), e;
 		} catch {
 			return !1;
 		}
-	}), L.handle("settings:validate-local-shortcut", (e, t) => function(e) {
-		return v(e) !== null;
-	}(t)), L.on("settings:toggle-always-on-top", () => {
-		X(!x().alwaysOnTop);
-	}), L.on("settings:set-opacity", (e, t) => {
+	}), R.handle("settings:validate-local-shortcut", (e, t) => function(e) {
+		return y(e) !== null;
+	}(t)), R.on("settings:toggle-always-on-top", () => {
+		X(!S().alwaysOnTop);
+	}), R.on("settings:set-opacity", (e, t) => {
 		U?.setOpacity(t);
-	}), L.handle("settings:export", async () => {
-		let t = await R.showSaveDialog(U, {
+	}), R.handle("settings:export", async () => {
+		let t = await z.showSaveDialog(U, {
 			title: "Export Settings",
 			defaultPath: "octodock-settings.json",
 			filters: [{
@@ -828,16 +832,16 @@ N.on("window-all-closed", () => {
 		});
 		if (t.canceled || !t.filePath) return !1;
 		try {
-			let n = x();
+			let n = S();
 			return e.writeFileSync(t.filePath, JSON.stringify(n, null, 2), "utf-8"), !0;
 		} catch {
 			return !1;
 		}
-	}), L.handle("settings:open-file", async (e, t) => {
-		let n = await R.showOpenDialog(U, t);
+	}), R.handle("settings:open-file", async (e, t) => {
+		let n = await z.showOpenDialog(U, t);
 		return n.canceled || !n.filePaths.length ? null : n.filePaths[0];
-	}), L.handle("settings:import", async () => {
-		let t = await R.showOpenDialog(U, {
+	}), R.handle("settings:import", async () => {
+		let t = await z.showOpenDialog(U, {
 			title: "Import Settings",
 			filters: [{
 				name: "JSON",
@@ -847,27 +851,27 @@ N.on("window-all-closed", () => {
 		});
 		if (t.canceled || !t.filePaths.length) return !1;
 		try {
-			let n = e.readFileSync(t.filePaths[0], "utf-8"), r = it(JSON.parse(n));
-			return S(r), Z(r.hotkey), Q(r.alwaysOnTopHotkey), J(r.launchAtLogin), U?.setAlwaysOnTop(r.alwaysOnTop), U?.setOpacity(r.opacity), $(), Y(), !0;
+			let n = e.readFileSync(t.filePaths[0], "utf-8"), r = rt(JSON.parse(n));
+			return C(r), Z(r.hotkey), Q(r.alwaysOnTopHotkey), J(r.launchAtLogin), U?.setAlwaysOnTop(r.alwaysOnTop), U?.setOpacity(r.opacity), $(), Y(), !0;
 		} catch {
 			return !1;
 		}
-	}), L.handle("cookies:import-chrome-google", async () => oe()), L.handle("cookies:import-text", async (e, t) => h(typeof t == "string" ? t : "")), L.on("settings:set-tray-icon", (t, r) => {
+	}), R.handle("cookies:import-chrome-google", async () => oe()), R.handle("cookies:import-text", async (e, t) => h(typeof t == "string" ? t : "")), R.on("settings:set-tray-icon", (t, r) => {
 		if (W) {
 			if (r && e.existsSync(r)) {
-				let e = F.createFromPath(r);
+				let e = I.createFromPath(r);
 				W.setImage(e);
 			} else {
-				let e = F.createFromPath(n.join(process.env.VITE_PUBLIC, "icon.ico"));
+				let e = I.createFromPath(n.join(process.env.VITE_PUBLIC, "icon.ico"));
 				W.setImage(e);
 			}
 		}
-	}), L.on("settings:set-csp", (e, t) => {
+	}), R.on("settings:set-csp", (e, t) => {
 		U && t.trim() && U.webContents.session.webRequest.onHeadersReceived({ urls: ["*://*/*"] }, (e, n) => {
 			e.responseHeaders && (e.responseHeaders["Content-Security-Policy"] = [t]), n({ responseHeaders: e.responseHeaders });
 		});
 	});
-}), N.on("will-quit", () => {
-	I.unregisterAll();
+}), P.on("will-quit", () => {
+	L.unregisterAll();
 });
-export { nn as MAIN_DIST, B as RENDERER_DIST, z as VITE_DEV_SERVER_URL };
+export { tn as MAIN_DIST, V as RENDERER_DIST, B as VITE_DEV_SERVER_URL };
