@@ -2,6 +2,35 @@
 
 All notable changes to OctoDock are documented in this file.
 
+## [0.3.0] — 2026-12-26
+
+### Added
+
+- Google Session import from desktop Chrome on Windows, plus a Cookie-Editor / cookie-header paste fallback for Keep, Gmail, and Drive
+- Chrome User-Agent, Client Hints, and guest preload spoofing so Google and similar sites treat the webview as Chrome
+- Imported Google cookies are stored in the `persist:octodock` webview session so they survive restarts
+
+### Changed
+
+- Command palette shortcut is now app-focused and no longer registers as an OS-wide global hotkey
+- Linux AppImage artifacts include the architecture in the filename (`x64` / `arm64`)
+- Settings updates patch the navbar in place instead of rebuilding the whole renderer DOM
+
+### Fixed
+
+- Removed leftover Google guest fingerprint diagnostics from page-load logging
+
+## [0.2.2] — 2026-12-20
+
+### Fixed
+
+- Spoof a Chrome User-Agent on the webview so WhatsApp Web no longer shows the "update Chrome" block page
+- Persist webview storage in a dedicated partition so WhatsApp and other sites keep their login
+
+### Notes
+
+- Dependency bumps, including Electron 45
+
 ## [0.2.1] — 2026-12-05
 
 ### Fixed

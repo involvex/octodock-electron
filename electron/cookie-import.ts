@@ -4,11 +4,23 @@ import fs from 'node:fs'
 import {createRequire} from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
+import {
+	parseCookieText,
+	type CookieSameSite,
+	type CookieToSet,
+} from './cookie-parse.ts'
 
 const require = createRequire(import.meta.url)
 const {session} = require('electron') as typeof import('electron')
 
 import type {Session} from 'electron'
+
+export {
+	parseCookieText,
+	parseEditorJson,
+	parseHeaderString,
+} from './cookie-parse.ts'
+export type {CookieToSet} from './cookie-parse.ts'
 
 export interface ChromeCookieImportResult {
 	ok: boolean
@@ -22,19 +34,6 @@ export interface CookieTextImportResult {
 	imported: number
 	total: number
 	error?: string
-}
-
-type CookieSameSite = 'unspecified' | 'no_restriction' | 'lax' | 'strict'
-
-interface CookieToSet {
-	domain: string
-	name: string
-	value: string
-	cookiePath: string
-	secure: boolean
-	httpOnly: boolean
-	expirationDate: number | undefined
-	sameSite: CookieSameSite
 }
 
 interface CookieRow {
@@ -183,100 +182,13 @@ async function setResolvedCookie(
 	}
 }
 
-function mapEditorSameSite(value: unknown): CookieSameSite {
-	if (typeof value !== 'string') return 'unspecified'
-	const normalized = value.toLowerCase()
-	if (
-		normalized === 'no_restriction' ||
-		normalized === 'none' ||
-		normalized === 'no restriction'
-	) {
-		return 'no_restriction'
-	}
-	if (normalized === 'lax') return 'lax'
-	if (normalized === 'strict') return 'strict'
-	return 'unspecified'
-}
-
-function parseEditorJson(trimmed: string): CookieToSet[] {
-	let parsed: unknown
-	try {
-		parsed = JSON.parse(trimmed)
-	} catch {
-		return []
-	}
-	if (!Array.isArray(parsed)) return []
-	const out: CookieToSet[] = []
-	for (const entry of parsed) {
-		if (typeof entry !== 'object' || entry === null) continue
-		const fields = entry as Record<string, unknown>
-		if (typeof fields.name !== 'string' || fields.name.length === 0) continue
-		if (typeof fields.value !== 'string') continue
-		out.push({
-			domain:
-				typeof fields.domain === 'string' && fields.domain.length > 0
-					? fields.domain
-					: '.google.com',
-			name: fields.name,
-			value: fields.value,
-			cookiePath:
-				typeof fields.path === 'string' && fields.path.length > 0
-					? fields.path
-					: '/',
-			secure: fields.secure === true,
-			httpOnly: fields.httpOnly === true,
-			expirationDate:
-				typeof fields.expirationDate === 'number' &&
-				Number.isFinite(fields.expirationDate)
-					? fields.expirationDate
-					: undefined,
-			sameSite: mapEditorSameSite(fields.sameSite),
-		})
-	}
-	return out
-}
-
-function parseHeaderString(trimmed: string): CookieToSet[] {
-	const out: CookieToSet[] = []
-	for (const part of trimmed.split(';')) {
-		const separator = part.indexOf('=')
-		if (separator <= 0) continue
-		const name = part.slice(0, separator).trim()
-		const value = part.slice(separator + 1).trim()
-		if (!name || !value) continue
-		// Skip stray attributes if a full Set-Cookie line was pasted.
-		if (
-			/^(expires|max-age|domain|path|samesite|secure|httponly)$/i.test(name)
-		) {
-			continue
-		}
-		out.push({
-			domain: '.google.com',
-			name,
-			value,
-			cookiePath: '/',
-			secure: true,
-			httpOnly: false,
-			expirationDate: undefined,
-			sameSite: 'unspecified',
-		})
-	}
-	return out
-}
-
 // Accepts a Cookie-Editor JSON export or a pasted `name=value; …` header
 // string and imports it into OctoDock's webview session.
 export function importCookieText(
 	text: string,
 ): Promise<CookieTextImportResult> {
 	return (async (): Promise<CookieTextImportResult> => {
-		const trimmed = text.trim()
-		const cookies =
-			trimmed.length === 0
-				? []
-				: trimmed.startsWith('[')
-					? parseEditorJson(trimmed)
-					: parseHeaderString(trimmed)
+		const cookies = parseCookieText(text)
 		if (cookies.length === 0) {
 			return {
 				ok: false,

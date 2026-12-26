@@ -113,10 +113,9 @@ The tray context menu includes:
 
 #### 4. Global Shortcuts
 
-- **Hotkey** (`CmdOrCtrl+Shift+S` by default): Toggles window visibility.
-- **Palette shortcut** (`CmdOrCtrl+Shift+P` by default): Shows the window and sends `palette:toggle` IPC event.
-
-Both shortcuts are registered via `globalShortcut.register()` and are unregistered/re-registered whenever settings change.
+- **Hotkey** (`CmdOrCtrl+Shift+S` by default): Toggles window visibility. Registered with `globalShortcut.register()` and re-registered whenever settings change.
+- **Always-on-top hotkey:** Optional global shortcut, also registered with `globalShortcut`.
+- **Palette shortcut** (`CmdOrCtrl+Shift+P` by default): App-focused only. Handled in `before-input-event` on the main window and attached `<webview>` guests, gated on `win.isFocused()`, then `palette:toggle` is sent. It is not an OS-wide `globalShortcut`.
 
 #### 5. IPC Handlers
 
@@ -131,7 +130,9 @@ Both shortcuts are registered via `globalShortcut.register()` and are unregister
 | `settings:toggle-always-on-top` | on     | Renderer → Main | Toggles always-on-top flag             |
 | `webview:url-changed`           | on     | Renderer → Main | Persists the last active URL           |
 | `url:build-search`              | handle | Renderer → Main | Builds a search engine URL             |
-| `palette:toggle`                | send   | Main → Renderer | Sent by palette shortcut               |
+| `cookies:import-chrome-google`  | handle | Renderer → Main | Imports Google cookies from Chrome     |
+| `cookies:import-text`           | handle | Renderer → Main | Imports pasted Cookie-Editor cookies   |
+| `palette:toggle`                | send   | Main → Renderer | Sent by the focused palette shortcut   |
 | `settings:toggle`               | send   | Main → Renderer | Sent by tray "Settings" menu item      |
 | `navigate-to`                   | send   | Main → Renderer | Sent by tray bookmark clicks           |
 | `main-process-message`          | send   | Main → Renderer | Test/diagnostic message (timestamp)    |
@@ -221,7 +222,7 @@ A fuzzy-search command palette that:
 - Supports `search <query>` syntax to trigger the configured search engine.
 - Supports `g <query>` and `find <query>` as search aliases.
 - Keyboard navigation: Up/Down arrows, Enter to execute, Escape to close.
-- Opened via the global shortcut or `Ctrl+Shift+P`.
+- Opened via the focused `paletteShortcut` (`Ctrl+Shift+P` by default). The shortcut does not fire when another app is focused.
 
 The palette caches settings on open and refreshes when `settings:updated` is received.
 
@@ -231,7 +232,8 @@ A slide-in panel (380px wide, right-aligned) that renders form controls for ever
 
 - **Navigation URLs** — editable list with name, URL, and optional icon fields; debounced save on edit.
 - **Global Hotkey** — text input for the window toggle shortcut.
-- **Command Palette Shortcut** — validated against `globalShortcut.register()`.
+- **Command Palette Shortcut** — syntax-validated as a local accelerator; it only triggers while OctoDock is focused.
+- **Google Session** — Import from Chrome (Windows) or paste a Cookie-Editor export / cookie header.
 - **Search Engine** — dropdown (Google, Bing, DuckDuckGo, Custom) with optional custom template.
 - **Tray** — checkbox for showing pages in the tray menu.
 - **Navigation** — radio buttons for top bar or left sidebar layout.
@@ -427,9 +429,8 @@ User clicks nav button or uses keyboard shortcut
 ### Command Palette Navigation
 
 ```
-User presses Ctrl+Shift+P
-  → globalShortcut callback (main.ts)
-  → win.show()
+User presses Ctrl+Shift+P while OctoDock is focused
+  → before-input-event on the window or webview guest (main.ts)
   → win.webContents.send('palette:toggle')
   → renderer listens, calls togglePalette() (command-palette.ts)
   → palette opens, fetches settings, builds command items

@@ -33,6 +33,9 @@
 ├── electron/                  # Electron main process
 │   ├── main.ts               # Main process entry point
 │   ├── preload.ts            # Preload script (contextBridge)
+│   ├── settings.ts           # Settings schema, defaults, persistence
+│   ├── cookie-import.ts      # Chrome / pasted Google cookie import
+│   ├── cookie-parse.ts       # Cookie-Editor JSON and header parsers
 │   └── electron-env.d.ts     # Type declarations for Electron env
 ├── src/                       # Renderer process
 │   ├── main.ts               # Renderer entry point
@@ -42,6 +45,7 @@
 ├── public/                    # Static assets
 │   ├── icon.ico              # Windows icon
 │   ├── icon.png              # PNG icon
+│   ├── webview-preload.js    # Guest Chrome spoof preload
 │   └── *.svg                 # SVG assets
 ├── dist/                      # Renderer build output
 ├── dist-electron/             # Electron build output
@@ -268,6 +272,47 @@ For comprehensive developer documentation, see the [`docs/`](docs/) directory:
 - **PowerShell-compatible commands** on Windows (use `dir` not `ls -la`)
 - **Never modify** `node_modules/`, `dist/`, or `dist-electron/` directly
 - **Preserve the existing code style** — tabs, no semicolons, Prettier config
-- **Test changes** with `bun run typecheck` and `bun run build` before marking complete
+- **Test changes** with `bun test`, `bun run typecheck`, and `bun run check` before marking complete
 - The `<webview>` tag is enabled — be aware of webview security implications
+- Guest webviews keep `sandbox: true` and `nodeIntegration: false`; `contextIsolation` is off only so `public/webview-preload.js` can spoof Chrome in the page main world
+- Cookie paste parsers live in `electron/cookie-parse.ts` so `bun test` can cover them without loading Electron
+- Linux AppImage artifact names must include `${arch}` or x64/arm64 builds collide
 - Window close hides to tray — this is intentional behavior, do not change without discussion
+
+## Commands
+
+- `bun install` — install dependencies
+- `bun run dev` — start the Vite + Electron dev server
+- `bun test` — run unit tests
+- `bun run check` — lint fix, format, and typecheck
+- `bun run build` — production build and electron-builder packaging
+
+## Layout
+
+- `electron/` — main process, IPC, settings, cookie import
+- `src/` — renderer UI (navbar, tabs, palette, settings)
+- `public/webview-preload.js` — guest preload copied into `dist/`
+- `test/` — Bun unit tests
+
+## Conventions
+
+- Bun only; tabs; no semicolons; Prettier via `@involvex/prettier-config`
+- Keep cookie parsing in `electron/cookie-parse.ts` (no Electron import)
+
+## Gotchas
+
+- Automatic Chrome cookie import is Windows-only and often blocked by app-bound encryption; paste import is the fallback
+- `paletteShortcut` is focused-only (`before-input-event`), not a global shortcut
+
+## Current work
+
+- Shipping unreleased Google Session work as `v0.3.0`
+
+## Learned preferences
+
+- Prefer completing unreleased `main` work over starting optional themes such as Sentry
+
+## Learned workspace facts
+
+- Latest published release before this batch was `v0.2.2`; cookie import and focused palette hotkey landed on `main` afterward
+- `v0.2.2` Linux assets used a single AppImage name without architecture

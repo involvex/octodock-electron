@@ -15,7 +15,7 @@ OctoDock is a lightweight desktop application built with **Electron**, **Vite**,
 
 - **System tray integration** — Launch, hide, and quit from the tray icon
 - **Global hotkey** — Toggle the window visibility with a configurable shortcut (`Ctrl+Shift+S` by default)
-- **Command palette** — Quick access to bookmarks, navigation, search, and settings via `Ctrl+Shift+P`
+- **Command palette** — Quick access to bookmarks, navigation, search, and settings via `Ctrl+Shift+P` (only while OctoDock is focused)
 - **Navigation bar** — Horizontal top bar or vertical left sidebar with favicon icons
 - **Back / Forward / Reload controls** — Navigate webview history with buttons or keyboard shortcuts
 - **Address bar** — Optional URL input for navigating to arbitrary addresses
@@ -23,6 +23,7 @@ OctoDock is a lightweight desktop application built with **Electron**, **Vite**,
 - **Launch at login** — Optional auto-start when the system boots
 - **Always on top** — Pin the window above all others
 - **Search integration** — Search via Google, Bing, DuckDuckGo, or a custom provider from the command palette
+- **Google Session import** — Copy a logged-in Google session from desktop Chrome (Windows) or paste a Cookie-Editor export so Keep, Gmail, and Drive can stay signed in
 - **Cross-platform** — Builds for macOS (DMG), Windows (NSIS), and Linux (AppImage)
 
 ---
@@ -73,17 +74,18 @@ This runs Prettier formatting, TypeScript compilation, Vite build, and `electron
 2. The app window appears — navigate using the navbar buttons or the command palette (`Ctrl+Shift+P`).
 3. Click the gear icon (⚙) in the navbar or type "Settings" in the command palette to open the settings panel.
 4. Configure your bookmarks, hotkeys, startup behavior, and more.
+5. To reuse a Google login (Keep, Gmail, Drive), open Settings → **Google Session**. On Windows you can import from desktop Chrome; otherwise paste a Cookie-Editor export. Recent Chrome versions may block automatic import — use the paste box instead.
 
 ### Keyboard Shortcuts
 
-| Shortcut          | Action                                                 |
-| ----------------- | ------------------------------------------------------ |
-| `Ctrl+Shift+S`    | Toggle window visibility (global, configurable)        |
-| `Ctrl+Shift+P`    | Open command palette (while app-focused, configurable) |
-| `Ctrl+R`          | Reload the current webview page                        |
-| `Alt+←` / `Alt+→` | Navigate back / forward in webview history             |
-| `Ctrl+1`–`Ctrl+9` | Switch to the corresponding bookmarked URL             |
-| `Ctrl+L`          | Focus the address bar                                  |
+| Shortcut          | Action                                                         |
+| ----------------- | -------------------------------------------------------------- |
+| `Ctrl+Shift+S`    | Toggle window visibility (global, configurable)                |
+| `Ctrl+Shift+P`    | Open command palette (while OctoDock is focused, configurable) |
+| `Ctrl+R`          | Reload the current webview page                                |
+| `Alt+←` / `Alt+→` | Navigate back / forward in webview history                     |
+| `Ctrl+1`–`Ctrl+9` | Switch to the corresponding bookmarked URL                     |
+| `Ctrl+L`          | Focus the address bar                                          |
 
 ### Command Palette Commands
 
@@ -120,6 +122,8 @@ octodock-electron/
 │   ├── main.ts              # Main process entry (window, tray, IPC)
 │   ├── preload.ts           # Preload (contextBridge) — IPC bridge
 │   ├── settings.ts          # Settings schema, defaults, persistence
+│   ├── cookie-import.ts     # Chrome / pasted Google cookie import
+│   ├── cookie-parse.ts      # Cookie-Editor JSON and header parsers
 │   └── electron-env.d.ts    # Type declarations for Electron env
 ├── src/                      # Renderer process
 │   ├── main.ts              # Renderer entry — initializes navbar, settings, palette
@@ -132,6 +136,7 @@ octodock-electron/
 ├── public/                   # Static assets
 │   ├── icon.ico             # Windows icon
 │   ├── icon.png             # App icon for dock/tray
+│   ├── webview-preload.js   # Guest Chrome spoof preload
 │   └── *.svg                # SVG logos
 ├── index.html              # HTML entry point
 ├── vite.config.ts          # Vite + electron-vite plugin config

@@ -94,6 +94,22 @@ The preload script (`electron/preload.ts`) exposes `ipcRenderer` with `.on()`, `
 - **Side effects:** May download an update and call `quitAndInstall` after confirmation.
 - **Defined in:** `electron/main.ts` (delegates to `checkForUpdates()` in `electron/updater.ts`)
 
+### `cookies:import-chrome-google`
+
+- **API:** `ipcMain.handle('cookies:import-chrome-google', ...)`
+- **Calls from renderer:** `await window.ipcRenderer.invoke('cookies:import-chrome-google')`
+- **Returns:** `{ ok: boolean, imported: number, total: number, error?: string }`
+- **Description:** Reads Google cookies from the local desktop Chrome profile and copies them into OctoDock's `persist:octodock` webview session. Chrome's cookie store is opened read-only via a temp copy. Supported on Windows only. Recent Chrome versions may block this with app-bound encryption; use `cookies:import-text` instead.
+- **Defined in:** `electron/main.ts` (delegates to `importChromeGoogleCookies()` in `electron/cookie-import.ts`)
+
+### `cookies:import-text`
+
+- **API:** `ipcMain.handle('cookies:import-text', (_event, text: unknown) => ...)`
+- **Calls from renderer:** `await window.ipcRenderer.invoke('cookies:import-text', cookieText)`
+- **Returns:** `{ ok: boolean, imported: number, total: number, error?: string }`
+- **Description:** Imports a Cookie-Editor JSON array or a `name=value; …` cookie header into the `persist:octodock` session. Non-string payloads are treated as empty input.
+- **Defined in:** `electron/main.ts` (delegates to `importCookieText()` in `electron/cookie-import.ts`)
+
 ---
 
 ## Renderer → Main (send / fire-and-forget)
@@ -187,24 +203,26 @@ The preload script (`electron/preload.ts`) exposes `ipcRenderer` with `.on()`, `
 
 ## Channel Registry
 
-| Channel                            | Type   | Direction    | Payload / Return        |
-| ---------------------------------- | ------ | ------------ | ----------------------- |
-| `settings:get`                     | handle | R → M        | → `Settings`            |
-| `settings:set`                     | handle | R → M        | `Settings` → `Settings` |
-| `settings:validate-url`            | handle | R → M        | `string` → `string`     |
-| `settings:validate-hotkey`         | handle | R → M        | `string` → `boolean`    |
-| `settings:validate-local-shortcut` | handle | R → M        | `string` → `boolean`    |
-| `settings:get-last-url`            | handle | R → M        | → `string`              |
-| `url:build-search`                 | handle | R → M        | `string` → `string`     |
-| `settings:updated`                 | on     | R → M (send) | (none)                  |
-| `settings:toggle-always-on-top`    | on     | R → M (send) | (none)                  |
-| `webview:url-changed`              | on     | R → M (send) | `string`                |
-| `webview:go-back`                  | send   | M → R        | (none)                  |
-| `webview:go-forward`               | send   | M → R        | (none)                  |
-| `palette:toggle`                   | send   | M → R        | (none)                  |
-| `settings:toggle`                  | send   | M → R        | (none)                  |
-| `navigate-to`                      | send   | M → R        | `string`                |
-| `main-process-message`             | send   | M → R        | `string`                |
+| Channel                            | Type   | Direction    | Payload / Return         |
+| ---------------------------------- | ------ | ------------ | ------------------------ |
+| `settings:get`                     | handle | R → M        | → `Settings`             |
+| `settings:set`                     | handle | R → M        | `Settings` → `Settings`  |
+| `settings:validate-url`            | handle | R → M        | `string` → `string`      |
+| `settings:validate-hotkey`         | handle | R → M        | `string` → `boolean`     |
+| `settings:validate-local-shortcut` | handle | R → M        | `string` → `boolean`     |
+| `settings:get-last-url`            | handle | R → M        | → `string`               |
+| `url:build-search`                 | handle | R → M        | `string` → `string`      |
+| `cookies:import-chrome-google`     | handle | R → M        | → import result          |
+| `cookies:import-text`              | handle | R → M        | `string` → import result |
+| `settings:updated`                 | on     | R → M (send) | (none)                   |
+| `settings:toggle-always-on-top`    | on     | R → M (send) | (none)                   |
+| `webview:url-changed`              | on     | R → M (send) | `string`                 |
+| `webview:go-back`                  | send   | M → R        | (none)                   |
+| `webview:go-forward`               | send   | M → R        | (none)                   |
+| `palette:toggle`                   | send   | M → R        | (none)                   |
+| `settings:toggle`                  | send   | M → R        | (none)                   |
+| `navigate-to`                      | send   | M → R        | `string`                 |
+| `main-process-message`             | send   | M → R        | `string`                 |
 
 **Legend:** R = Renderer, M = Main
 

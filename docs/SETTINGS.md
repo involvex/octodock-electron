@@ -246,6 +246,16 @@ false
 
 ---
 
+## Google Session import
+
+Google Session is an action in the Settings panel, not a persisted `settings.json` field.
+
+- **Import from Chrome:** Windows-only. Reads Google cookies from the local Chrome profile and writes them into OctoDock's `persist:octodock` webview session. Chrome itself is not modified.
+- **Paste cookies:** Accepts a Cookie-Editor JSON export or a `name=value; …` header. Use this on macOS/Linux, or when recent Chrome builds block automatic import with app-bound encryption.
+- **After import:** Open Keep, Gmail, or Drive in the dock. Webviews already present Chrome User-Agent and Client Hints so Google treats the guest as Chrome rather than Electron.
+
+---
+
 ## Default Settings
 
 ```json
